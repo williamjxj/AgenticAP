@@ -307,7 +307,7 @@ async def upload_files(
             upload_metadata = {
                 "subfolder": upload_subfolder,
                 "upload_source": "web-ui",
-                "uploaded_at": datetime.now(UTC).isoformat() + "Z",
+                "uploaded_at": datetime.now(UTC).isoformat(),
             }
             if group:
                 upload_metadata["group"] = group

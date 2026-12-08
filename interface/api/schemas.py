@@ -1,9 +1,9 @@
 """Pydantic schemas for API request/response models."""
 
-from datetime import date, datetime, UTC
+from datetime import UTC, date, datetime
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 class HealthResponse(BaseModel):
@@ -325,6 +325,14 @@ class UploadMetadata(BaseModel):
     category: str | None = Field(None, description="Category for organizing uploads")
     upload_source: str = Field(..., description="Source of upload", examples=["web-ui", "data-folder"])
     uploaded_at: datetime | None = Field(None, description="Upload timestamp")
+
+    @field_validator("uploaded_at", mode="before")
+    @classmethod
+    def normalize_legacy_utc_timestamp(cls, value: Any) -> Any:
+        """Accept old values written as an offset followed by a redundant Z."""
+        if isinstance(value, str) and value.endswith("Z") and "+" in value[:-1]:
+            return value[:-1]
+        return value
 
 
 class InvoiceDetail(BaseModel):

@@ -295,7 +295,7 @@ async def export_invoice_pdf(
         "validation_results": [
             {
                 "rule_name": vr.rule_name,
-                "status": vr.status.value,
+                "status": status_value(vr.status),
                 "error_message": vr.error_message,
             }
             for vr in validation_results
@@ -408,7 +408,7 @@ async def get_invoice(
         ValidationResultResponse(
             rule_name=vr.rule_name,
             rule_description=vr.rule_description,
-            status=vr.status.value,
+            status=status_value(vr.status),
             expected_value=float(vr.expected_value) if vr.expected_value else None,
             actual_value=float(vr.actual_value) if vr.actual_value else None,
             error_message=vr.error_message,
