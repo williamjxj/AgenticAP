@@ -29,7 +29,7 @@ def export_invoice_list_to_csv(invoices: list[dict[str, Any]], output_path: Path
     if not invoices:
         # Return empty CSV with headers
         df = pd.DataFrame(columns=[
-            "Invoice ID", "File Name", "Status", "Vendor", "Total Amount",
+            "Invoice ID", "File Name", "Category", "Status", "Vendor", "Total Amount",
             "Currency", "Invoice Date", "Created At"
         ])
     else:
@@ -39,6 +39,7 @@ def export_invoice_list_to_csv(invoices: list[dict[str, Any]], output_path: Path
             rows.append({
                 "Invoice ID": str(inv.get("invoice_id", "")),
                 "File Name": inv.get("file_name", ""),
+                "Category": inv.get("category", ""),
                 "Status": inv.get("processing_status", ""),
                 "Vendor": inv.get("vendor_name", ""),
                 "Total Amount": float(inv.get("total_amount", 0)) if inv.get("total_amount") else None,

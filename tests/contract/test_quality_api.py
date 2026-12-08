@@ -1,7 +1,7 @@
 """Contract tests for quality metrics API - validates API contract compliance."""
 
 import pytest
-from httpx import AsyncClient
+from httpx import ASGITransport, AsyncClient
 from fastapi import status
 from pydantic import BaseModel, Field, ValidationError
 
@@ -13,10 +13,13 @@ pytestmark = pytest.mark.asyncio
 class QualityMetricsSummary(BaseModel):
     """Contract schema for quality metrics summary."""
     total_invoices: int
-    completed_invoices: int
-    failed_invoices: int
-    overall_accuracy: float = Field(ge=0, le=1)
-    stp_rate: float = Field(ge=0, le=1)
+    field_accuracy: float | None = Field(None, ge=0, le=1)
+    field_accuracy_status: str
+    critical_fields_complete_count: int
+    critical_fields_complete_rate: float = Field(ge=0, le=1)
+    review_candidate_count: int
+    review_candidate_rate: float = Field(ge=0, le=1)
+    confidence_note: str
 
 
 class FormatMetrics(BaseModel):
@@ -40,7 +43,7 @@ class QualityMetricsResponse(BaseModel):
 async def client():
     """Create test HTTP client."""
     from interface.api.main import app
-    async with AsyncClient(app=app, base_url="http://test") as ac:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
         yield ac
 
 
@@ -73,11 +76,13 @@ async def test_quality_metrics_contract_summary_fields(client: AsyncClient):
         summary = QualityMetricsSummary(**data["summary"])
         
         # Validate ranges
-        assert 0 <= summary.overall_accuracy <= 1
-        assert 0 <= summary.stp_rate <= 1
+        assert summary.field_accuracy is None
+        assert summary.field_accuracy_status == "requires_reviewer_confirmed_reference_values"
+        assert 0 <= summary.critical_fields_complete_rate <= 1
+        assert 0 <= summary.review_candidate_rate <= 1
         assert summary.total_invoices >= 0
-        assert summary.completed_invoices >= 0
-        assert summary.failed_invoices >= 0
+        assert summary.critical_fields_complete_count >= 0
+        assert summary.review_candidate_count >= 0
         
     except ValidationError as e:
         pytest.fail(f"Summary does not match contract: {e}")

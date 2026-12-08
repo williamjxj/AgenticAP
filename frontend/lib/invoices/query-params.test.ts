@@ -23,11 +23,13 @@ describe("invoiceListToSearchParams", () => {
   it("includes validation and amount filters", () => {
     const sp = invoiceListToSearchParams({
       validation_status: "all_passed",
+      category: "china_zh",
       min_amount: 10,
       max_amount: 100,
       confidence: 0.85,
     });
     expect(sp.get("validation_status")).toBe("all_passed");
+    expect(sp.get("category")).toBe("china_zh");
     expect(sp.get("min_amount")).toBe("10");
     expect(sp.get("max_amount")).toBe("100");
     expect(sp.get("confidence")).toBe("0.85");

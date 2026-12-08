@@ -33,6 +33,7 @@ from interface.api.schemas import (
     ProcessInvoiceRequest,
     ProcessInvoiceResponse,
 )
+from interface.api.status_utils import status_value
 
 logger = get_logger(__name__)
 
@@ -77,6 +78,7 @@ async def list_invoices(
         str | None,
         Query(description="all_passed | has_failed | has_warning"),
     ] = None,
+    category: Annotated[str | None, Query(description="Invoice market/language category")] = None,
     date_from: Annotated[date | None, Query(description="Created on/Created after (inclusive)")] = None,
     date_to: Annotated[date | None, Query(description="Created on/before (inclusive date)")] = None,
     page: Annotated[int, Query(ge=1, description="Page number (1-indexed)")] = 1,
@@ -102,6 +104,7 @@ async def list_invoices(
             amount_max=max_amount,
             confidence_min=confidence,
             validation_status=validation_status,
+            category=category,
         )
         total_result = await session.execute(count_query)
         total_items = total_result.scalar() or 0
@@ -121,6 +124,7 @@ async def list_invoices(
             amount_max=max_amount,
             confidence_min=confidence,
             validation_status=validation_status,
+            category=category,
         )
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e)) from e
@@ -147,7 +151,7 @@ async def list_invoices(
             group=invoice.group,
             job_id=str(invoice.job_id) if invoice.job_id else None,
             file_type=invoice.file_type,
-            processing_status=invoice.processing_status.value,
+            processing_status=status_value(invoice.processing_status),
             vendor_name=extracted_data.vendor_name if extracted_data else None,
             total_amount=float(extracted_data.total_amount) if extracted_data and extracted_data.total_amount else None,
             currency=extracted_data.currency if extracted_data else None,
@@ -192,6 +196,7 @@ async def export_invoices_csv(
     max_amount: Annotated[float | None, Query()] = None,
     confidence: Annotated[float | None, Query(ge=0.0, le=1.0)] = None,
     validation_status: Annotated[str | None, Query()] = None,
+    category: Annotated[str | None, Query(description="Invoice market/language category")] = None,
     date_from: Annotated[date | None, Query()] = None,
     date_to: Annotated[date | None, Query()] = None,
     session: AsyncSession = Depends(get_session),
@@ -213,6 +218,7 @@ async def export_invoices_csv(
             amount_max=max_amount,
             confidence_min=confidence,
             validation_status=validation_status,
+            category=category,
         )
         query = query.order_by(Invoice.created_at.desc())
         query = query.options(selectinload(Invoice.extracted_data)).limit(_EXPORT_ROW_LIMIT)
@@ -228,7 +234,8 @@ async def export_invoices_csv(
             {
                 "invoice_id": str(inv.id),
                 "file_name": inv.file_name,
-                "processing_status": inv.processing_status.value,
+                "category": inv.category,
+                "processing_status": status_value(inv.processing_status),
                 "vendor_name": ed.vendor_name if ed else None,
                 "total_amount": float(ed.total_amount) if ed and ed.total_amount is not None else None,
                 "currency": ed.currency if ed else None,
@@ -282,7 +289,7 @@ async def export_invoice_pdf(
     detail_dict: dict = {
         "invoice_id": str(invoice.id),
         "file_name": invoice.file_name,
-        "processing_status": invoice.processing_status.value,
+        "processing_status": status_value(invoice.processing_status),
         "created_at": invoice.created_at,
         "extracted_data": extracted_dict,
         "validation_results": [
@@ -365,7 +372,7 @@ async def get_invoice(
     logger.debug(
         "Invoice status queried",
         invoice_id=str(invoice_id),
-        current_status=invoice.processing_status.value,
+        current_status=status_value(invoice.processing_status),
     )
 
     # Get extracted data
@@ -426,7 +433,7 @@ async def get_invoice(
         file_type=invoice.file_type,
         file_hash=invoice.file_hash,
         version=invoice.version,
-        processing_status=invoice.processing_status.value,
+        processing_status=status_value(invoice.processing_status),
         created_at=invoice.created_at,
         updated_at=invoice.updated_at,
         processed_at=invoice.processed_at,
@@ -561,7 +568,7 @@ async def process_invoice(
             data={
                 "invoice_id": str(invoice.id),
                 "job_id": str(job.id),
-                "status": invoice.processing_status.value,
+                "status": status_value(invoice.processing_status),
             },
         )
 

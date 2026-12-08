@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 
 from brain.schemas import ExtractedDataSchema
-from brain.validator import MathCheckSubtotalTaxRule, ValidationFramework
+from brain.validator import MathCheckSubtotalTaxRule, RequiredInvoiceFieldsRule, ValidationFramework
 
 
 @pytest.mark.asyncio
@@ -81,6 +81,17 @@ async def test_math_check_missing_fields():
 
 
 @pytest.mark.asyncio
+async def test_required_invoice_fields_flags_ambiguous_capture():
+    """Missing core values should be routed to review, not silently accepted."""
+    result = await RequiredInvoiceFieldsRule().validate(ExtractedDataSchema())
+
+    assert result.status == "warning"
+    assert "vendor_name" in result.error_message
+    assert "invoice_number" in result.error_message
+    assert "currency" in result.error_message
+
+
+@pytest.mark.asyncio
 async def test_validation_framework():
     """Test validation framework runs all rules."""
     framework = ValidationFramework()
@@ -112,4 +123,3 @@ async def test_validation_framework_add_rule():
     framework.add_rule(CustomRule())
 
     assert len(framework.rules) == initial_count + 1
-

@@ -25,6 +25,7 @@ from interface.api.schemas import (
     UploadStatusData,
     UploadStatusResponse,
 )
+from interface.api.status_utils import status_value
 
 logger = get_logger(__name__)
 
@@ -165,7 +166,7 @@ async def process_invoice_background(
                     "Background processing completed successfully",
                     placeholder_id=str(placeholder_invoice_id),
                     processed_invoice_id=str(processed_invoice.id),
-                    status=processed_invoice.processing_status.value,
+                    status=status_value(processed_invoice.processing_status),
                     stage="background_task_complete",
                 )
                 
@@ -439,7 +440,7 @@ async def get_upload_status(
             category=invoice.category,
             group=invoice.group,
             job_id=str(invoice.job_id) if invoice.job_id else None,
-            processing_status=invoice.processing_status.value,
+            processing_status=status_value(invoice.processing_status),
             upload_metadata=upload_metadata,
             error_message=invoice.error_message,
         ),

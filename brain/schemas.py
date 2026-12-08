@@ -29,7 +29,7 @@ class ExtractedDataSchema(BaseModel):
     tax_amount: Decimal | None = Field(None, ge=0, description="Tax amount")
     tax_rate: Decimal | None = Field(None, ge=0, description="Tax rate (e.g., 0.05 or 5.0)")
     total_amount: Decimal | None = Field(None, ge=0, description="Total amount")
-    currency: str | None = Field("USD", description="Currency code (ISO 4217)")
+    currency: str | None = Field(None, description="Currency code (ISO 4217), only when supported by the document")
     line_items: list[LineItem] | None = Field(None, description="Line items")
     raw_text: str | None = Field(None, description="Full extracted text")
     extraction_confidence: Decimal | None = Field(

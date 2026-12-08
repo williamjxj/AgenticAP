@@ -1,6 +1,6 @@
 """Quality metrics database queries for dashboard analytics."""
 
-from sqlalchemy import select, func
+from sqlalchemy import select, func, and_
 from sqlalchemy.ext.asyncio import AsyncSession
 from typing import Dict, List, Any
 from decimal import Decimal
@@ -21,7 +21,7 @@ async def get_quality_summary(session: AsyncSession) -> Dict[str, Any]:
         Dictionary with quality summary metrics:
         - total_invoices: Total count of invoices
         - critical_fields_complete: Dict with counts of non-NULL critical fields
-        - avg_confidence: Dict with average confidence scores per field
+        - avg_confidence: Stored model confidence averages for completed invoices
     """
     logger.info("Fetching quality summary metrics")
     
@@ -43,8 +43,22 @@ async def get_quality_summary(session: AsyncSession) -> Dict[str, Any]:
             func.count(ExtractedData.tax_amount).label("tax_amount_present"),
             func.count(ExtractedData.currency).label("currency_present"),
         )
+        .join(Invoice, Invoice.id == ExtractedData.invoice_id)
+        .where(Invoice.processing_status == ProcessingStatus.COMPLETED)
     )
     completeness = completeness_result.one()
+
+    all_critical_present_result = await session.execute(
+        select(func.count(ExtractedData.invoice_id))
+        .join(Invoice, Invoice.id == ExtractedData.invoice_id)
+        .where(
+            Invoice.processing_status == ProcessingStatus.COMPLETED,
+            ExtractedData.vendor_name.is_not(None),
+            ExtractedData.invoice_number.is_not(None),
+            ExtractedData.total_amount.is_not(None),
+        )
+    )
+    all_critical_fields_present = all_critical_present_result.scalar() or 0
     
     # Average confidence scores
     confidence_result = await session.execute(
@@ -53,11 +67,14 @@ async def get_quality_summary(session: AsyncSession) -> Dict[str, Any]:
             func.avg(ExtractedData.invoice_number_confidence).label("avg_invoice_num_conf"),
             func.avg(ExtractedData.total_amount_confidence).label("avg_total_conf"),
         )
+        .join(Invoice, Invoice.id == ExtractedData.invoice_id)
+        .where(Invoice.processing_status == ProcessingStatus.COMPLETED)
     )
     confidences = confidence_result.one()
     
     summary = {
         "total_invoices": total_invoices,
+        "all_critical_fields_present": all_critical_fields_present,
         "critical_fields_complete": {
             "vendor_name": completeness.vendor_present or 0,
             "invoice_number": completeness.invoice_num_present or 0,
@@ -105,6 +122,15 @@ async def get_quality_by_format(session: AsyncSession) -> List[Dict[str, Any]]:
             Invoice.file_type,
             func.count(Invoice.id).label("total"),
             func.count(ExtractedData.vendor_name).label("vendor_extracted"),
+            func.count(ExtractedData.invoice_id)
+            .filter(
+                and_(
+                    ExtractedData.vendor_name.is_not(None),
+                    ExtractedData.invoice_number.is_not(None),
+                    ExtractedData.total_amount.is_not(None),
+                )
+            )
+            .label("critical_fields_present"),
             func.avg(ExtractedData.vendor_name_confidence).label("avg_vendor_conf"),
             func.avg(ExtractedData.invoice_number_confidence).label("avg_invoice_num_conf"),
             func.avg(ExtractedData.total_amount_confidence).label("avg_total_conf"),
@@ -120,6 +146,7 @@ async def get_quality_by_format(session: AsyncSession) -> List[Dict[str, Any]]:
             "file_type": row.file_type,
             "total": row.total,
             "vendor_extracted": row.vendor_extracted or 0,
+            "critical_fields_present": row.critical_fields_present or 0,
             "avg_vendor_conf": float(row.avg_vendor_conf or 0),
             "avg_invoice_num_conf": float(row.avg_invoice_num_conf or 0),
             "avg_total_conf": float(row.avg_total_conf or 0),
@@ -159,8 +186,10 @@ async def get_low_confidence_invoices(
             ExtractedData.total_amount,
             ExtractedData.total_amount_confidence,
         )
-        .join(ExtractedData, Invoice.id == ExtractedData.invoice_id)
+        .join(ExtractedData, Invoice.id == ExtractedData.invoice_id, isouter=True)
         .where(
+            Invoice.processing_status == ProcessingStatus.COMPLETED,
+            ExtractedData.invoice_id.is_(None) |
             (ExtractedData.vendor_name_confidence < Decimal(str(confidence_threshold))) |
             (ExtractedData.invoice_number_confidence < Decimal(str(confidence_threshold))) |
             (ExtractedData.total_amount_confidence < Decimal(str(confidence_threshold))) |

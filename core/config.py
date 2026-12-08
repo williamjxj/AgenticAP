@@ -36,6 +36,7 @@ class Settings(BaseSettings):
     LLM_MODEL: str = "deepseek-chat"
     EMBED_MODEL: str = "BAAI/bge-m3"
     LLM_TEMPERATURE: float = 0.0
+    OLLAMA_BASE_URL: str = "http://127.0.0.1:11434/v1"
 
     # DeepSeek Chat Settings
     DEEPSEEK_API_KEY: str | None = None

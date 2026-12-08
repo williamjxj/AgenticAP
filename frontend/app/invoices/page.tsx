@@ -65,12 +65,20 @@ export default function InvoicesPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-xl font-semibold tracking-tight">Invoices</h1>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Invoice queue</h1>
+          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            Extract key fields, check the totals, and focus your team on documents that need a closer look.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
+          <a href="/upload" className={cn(buttonVariants({ variant: "default", size: "sm" }))}>
+            Add documents
+          </a>
           <a href={csvHref} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Export CSV
+            Export list
           </a>
           <Button
             type="button"
@@ -96,13 +104,28 @@ export default function InvoicesPage() {
         />
       )}
 
-      <InvoiceTable
-        data={rows}
-        page={page}
-        totalPages={Math.max(1, totalPages)}
-        onPageChange={setPage}
-        isLoading={isPending || isFetching}
-      />
+      {rows.length === 0 && !isPending && !isFetching ? (
+        <div className="rounded-xl border border-dashed border-border bg-card px-6 py-12 text-center">
+          <h2 className="text-base font-semibold">No invoices in this view</h2>
+          <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
+            Add a sample batch to review extracted fields and see where manual checks are needed.
+          </p>
+          <a
+            href="/upload"
+            className={cn(buttonVariants({ variant: "default", size: "sm" }), "mt-4")}
+          >
+            Add sample invoices
+          </a>
+        </div>
+      ) : (
+        <InvoiceTable
+          data={rows}
+          page={page}
+          totalPages={Math.max(1, totalPages)}
+          onPageChange={setPage}
+          isLoading={isPending || isFetching}
+        />
+      )}
     </div>
   );
 }

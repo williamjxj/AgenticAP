@@ -201,7 +201,9 @@ def main():
     with tab5:
         from interface.dashboard.components.quality_dashboard import fetch_quality_data, render_quality_dashboard_ui
         st.header("📊 Extraction Quality Dashboard")
-        st.markdown("Monitor extraction accuracy, confidence scores, and data quality metrics.")
+        st.markdown(
+            "Monitor field completeness and review candidates. Accuracy requires reviewer-confirmed reference values."
+        )
 
         async def get_quality_data():
             async with _session_factory() as session:
@@ -318,7 +320,11 @@ def display_invoice_list(
         with col4:
             st.metric("❌ Failed", status_counts.get("failed", 0))
         with col5:
-            st.metric("🎯 Avg Confidence", f"{avg_confidence*100:.1f}%")
+            st.metric(
+                "🎯 Avg Model Confidence",
+                f"{avg_confidence*100:.1f}%",
+                help="Model-reported score, not measured extraction accuracy.",
+            )
         with col6:
             pending = status_counts.get("processing", 0) + status_counts.get("pending", 0) + status_counts.get("queued", 0)
             st.metric("⏳ In Progress", pending)

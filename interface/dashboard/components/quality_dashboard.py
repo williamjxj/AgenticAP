@@ -58,8 +58,10 @@ def render_quality_dashboard_ui(summary: Dict[str, Any], by_format: list, low_co
     
     # Render low confidence invoices table
     if low_confidence:
-        st.subheader(f"⚠️ Low Confidence Invoices ({len(low_confidence)})")
-        st.markdown(f"Invoices with at least one critical field confidence below 0.7")
+        st.subheader(f"⚠️ Review Candidates ({len(low_confidence)})")
+        st.markdown(
+            "Invoices with missing or low model confidence values. This is not a recorded manual review rate."
+        )
         _render_low_confidence_table(low_confidence)
 
 
@@ -70,7 +72,9 @@ def render_quality_dashboard(session: AsyncSession = None):
         session: Database session (optional)
     """
     st.header("📊 Extraction Quality Dashboard")
-    st.markdown("Monitor extraction accuracy, confidence scores, and data quality metrics.")
+    st.markdown(
+        "Monitor critical-field completeness and review candidates. Field accuracy requires reviewer-confirmed reference values."
+    )
     
     # Fetch quality metrics
     try:
@@ -98,24 +102,16 @@ def render_quality_dashboard(session: AsyncSession = None):
         st.error(f"Failed to load quality metrics: {str(e)}")
 
 
-def _render_summary_cards(summary: Dict[str, Any], low_confidence_count: int):
+def _render_summary_cards(summary: Dict[str, Any], review_candidate_count: int):
     """Render summary metric cards.
     
     Args:
         summary: Quality summary data
-        low_confidence_count: Number of low confidence invoices
+        review_candidate_count: Invoices with missing or low stored confidence values
     """
     total = summary["total_invoices"]
-    vendor_complete = summary["critical_fields_complete"]["vendor_name"]
-    invoice_num_complete = summary["critical_fields_complete"]["invoice_number"]
-    total_amount_complete = summary["critical_fields_complete"]["total_amount"]
-    
-    # Calculate overall completion rate (all critical fields must be present)
-    all_fields_complete = min(vendor_complete, invoice_num_complete, total_amount_complete)
+    all_fields_complete = summary["all_critical_fields_present"]
     overall_completion = (all_fields_complete / total * 100) if total > 0 else 0
-    
-    # Calculate STP rate (high confidence and complete)
-    stp_rate = ((total - low_confidence_count) / total * 100) if total > 0 else 0
     
     # Display metrics
     col1, col2, col3, col4 = st.columns(4)
@@ -129,24 +125,24 @@ def _render_summary_cards(summary: Dict[str, Any], low_confidence_count: int):
     
     with col2:
         st.metric(
-            label="Overall Completion",
+            label="Critical Fields Present",
             value=f"{overall_completion:.1f}%",
             delta=f"{all_fields_complete}/{total}",
-            help="Percentage of invoices with all critical fields extracted"
+            help="Invoices where vendor, invoice number, and total amount are present. This is not field accuracy."
         )
     
     with col3:
         st.metric(
-            label="STP Rate",
-            value=f"{stp_rate:.1f}%",
-            delta=f"{total - low_confidence_count}/{total}",
-            help="Straight-Through Processing rate (high confidence invoices)"
+            label="Review Candidates",
+            value=f"{review_candidate_count:,}",
+            delta=f"{review_candidate_count / total * 100:.1f}% of processed" if total > 0 else "0%",
+            help="Invoices with at least one missing or low model confidence value. This is not a recorded manual review rate."
         )
     
     with col4:
         failed_count = total - all_fields_complete
         st.metric(
-            label="Failed Extractions",
+            label="Missing Critical Fields",
             value=f"{failed_count:,}",
             delta=f"-{failed_count / total * 100:.1f}%" if total > 0 else "0%",
             delta_color="inverse",
@@ -164,7 +160,8 @@ def _render_format_quality_chart(by_format: list):
         st.info("No data available for format comparison.")
         return
     
-    st.subheader("📈 Quality by File Format")
+    st.subheader("📈 Stored Model Confidence by File Format")
+    st.caption("Model-reported confidence is not calibrated extraction accuracy.")
     
     # Prepare data for chart
     df = pd.DataFrame(by_format)
@@ -244,8 +241,8 @@ def _render_format_quality_chart(by_format: list):
         display_df.columns = [
             "File Type",
             "Total",
-            "Vendor Extracted",
-            "Completion %",
+            "Vendor Present",
+            "Vendor Presence %",
             "Avg Vendor Conf %",
             "Avg Invoice# Conf %",
             "Avg Total Conf %"
@@ -295,7 +292,7 @@ def _render_confidence_distribution_chart(by_format: list):
     st.plotly_chart(fig, width="stretch")
     
     # Show average confidence by format
-    with st.expander("📈 Average confidence by format"):
+    with st.expander("📈 Stored model confidence by format (not calibrated)"):
         # Convert to percentage for display
         df["avg_confidence_pct"] = (df["avg_confidence"] * 100).round(1)
         
@@ -401,7 +398,7 @@ def _render_low_confidence_table(low_confidence: list):
         low_confidence: List of low confidence invoice records
     """
     if not low_confidence:
-        st.success("✅ No low confidence invoices found!")
+        st.success("✅ No review candidates found!")
         return
     
     # Convert to dataframe
@@ -437,7 +434,7 @@ def _render_low_confidence_table(low_confidence: list):
     st.download_button(
         label="📥 Download Low Confidence Invoices (CSV)",
         data=csv,
-        file_name=f"low_confidence_invoices_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
+        file_name=f"review_candidates_{pd.Timestamp.now().strftime('%Y%m%d_%H%M%S')}.csv",
         mime="text/csv"
     )
 

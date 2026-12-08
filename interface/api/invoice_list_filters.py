@@ -20,11 +20,15 @@ def apply_invoice_list_filters(
     amount_max: float | None = None,
     confidence_min: float | None = None,
     validation_status: str | None = None,
+    category: str | None = None,
 ) -> Select[Any]:
     """Apply dashboard-equivalent filters to a query that already joins Invoice ↔ ExtractedData."""
 
     if status is not None:
         query = query.where(Invoice.processing_status == status)
+
+    if category:
+        query = query.where(Invoice.category == category)
 
     if search_query:
         pattern = f"%{search_query}%"

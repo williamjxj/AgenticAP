@@ -202,7 +202,9 @@ async def process_invoice_file(
         )
         extraction_start = time.time()
         raw_text = processed_data.get("text", "")
-        extracted_data = await extract_invoice_data(raw_text, processed_data.get("metadata"))
+        extraction_metadata = dict(processed_data.get("metadata") or {})
+        extraction_metadata["market_category"] = category
+        extracted_data = await extract_invoice_data(raw_text, extraction_metadata)
         extraction_duration = time.time() - extraction_start
         
         logger.info(
@@ -320,7 +322,12 @@ async def process_invoice_file(
             )
             from brain.extractor import refine_extraction
 
-            refined_data = await refine_extraction(raw_text, extracted_data, failed_validations)
+            refined_data = await refine_extraction(
+                raw_text,
+                extracted_data,
+                failed_validations,
+                metadata={"market_category": category},
+            )
 
             # Update extracted record with refined data
             extracted_record.vendor_name = refined_data.vendor_name

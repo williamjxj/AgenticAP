@@ -22,6 +22,11 @@ import {
 import type { InvoiceSummary } from "@/lib/types/invoice";
 import { cn } from "@/lib/utils";
 
+const MARKET_LABELS: Record<string, string> = {
+  canada_en: "Canada · English",
+  china_zh: "China · 中文",
+};
+
 export type InvoiceTableProps = {
   data: InvoiceSummary[];
   page: number;
@@ -40,7 +45,14 @@ export function InvoiceTable({ data, page, totalPages, onPageChange, isLoading }
         accessorKey: "file_name",
         header: "File",
         cell: ({ row }) => (
-          <span className="max-w-[220px] truncate font-medium">{row.original.file_name}</span>
+          <div className="max-w-[220px] space-y-1">
+            <span className="block truncate font-medium">{row.original.file_name}</span>
+            {row.original.category ? (
+              <Badge variant="outline" className="font-normal">
+                {MARKET_LABELS[row.original.category] ?? row.original.category}
+              </Badge>
+            ) : null}
+          </div>
         ),
       },
       {

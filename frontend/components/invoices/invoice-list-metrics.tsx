@@ -46,6 +46,8 @@ export function InvoiceListMetrics({
     (statusDistribution?.processing ?? 0) +
     (statusDistribution?.queued ?? 0) +
     (statusDistribution?.pending ?? 0);
+  const hasInvoices = Object.values(statusDistribution ?? {}).some((count) => count > 0);
+  if (!hasInvoices && matchTotal === 0) return null;
   const uniqueHint =
     typeof matchTotal === "number"
       ? `${matchTotal} invoice row(s) match current filters`

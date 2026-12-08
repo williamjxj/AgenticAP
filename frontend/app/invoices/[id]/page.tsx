@@ -59,20 +59,31 @@ export default function InvoiceDetailPage() {
   const inv = data!.data;
   const pdfHref = invoicePdfExportUrl(inv.id);
   const ed = inv.extracted_data;
+  const reviewItems = inv.validation_results.filter((result) => result.status !== "passed");
+  const marketLabels: Record<string, string> = {
+    canada_en: "Canada · English",
+    china_zh: "China · 中文",
+  };
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
           <Link href="/invoices" className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}>
-            ← Back
+            ← Invoice queue
           </Link>
-          <h1 className="text-xl font-semibold tracking-tight">{inv.file_name}</h1>
-          <Badge variant="secondary" className="capitalize">
-            {inv.processing_status}
-          </Badge>
+          <h1 className="truncate text-2xl font-semibold tracking-tight">
+            {ed?.vendor_name ?? "Invoice review"}
+          </h1>
+          <p className="truncate text-sm text-muted-foreground">
+            {ed?.invoice_number ? `${ed.invoice_number} · ` : ""}{inv.file_name}
+          </p>
         </div>
         <div className="flex flex-wrap gap-2">
+          {inv.category ? (
+            <Badge variant="outline">{marketLabels[inv.category] ?? inv.category}</Badge>
+          ) : null}
+          <Badge variant="secondary" className="capitalize">{inv.processing_status}</Badge>
           <a
             href={pdfHref}
             target="_blank"
@@ -88,6 +99,17 @@ export default function InvoiceDetailPage() {
         <p className="rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
           {inv.error_message}
         </p>
+      ) : null}
+
+      {reviewItems.length > 0 ? (
+        <div className="rounded-lg border border-amber-300/70 bg-amber-50/70 px-4 py-3 dark:border-amber-900 dark:bg-amber-950/30">
+          <p className="text-sm font-medium">
+            Review {reviewItems.length} check{reviewItems.length === 1 ? "" : "s"} before using this data
+          </p>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Missing fields or inconsistent amounts stay visible for a person to resolve.
+          </p>
+        </div>
       ) : null}
 
       <div className="grid gap-6 lg:grid-cols-2">
@@ -152,12 +174,6 @@ export default function InvoiceDetailPage() {
                         : "—"}
                     </span>
                   </div>
-                  {ed.extraction_confidence != null ? (
-                    <div className="flex justify-between gap-4">
-                      <span className="text-muted-foreground">Confidence</span>
-                      <span>{(ed.extraction_confidence * 100).toFixed(0)}%</span>
-                    </div>
-                  ) : null}
                 </>
               ) : (
                 <p className="text-muted-foreground">No extracted data yet.</p>
@@ -169,7 +185,7 @@ export default function InvoiceDetailPage() {
 
       <Card className="shadow-none">
         <CardHeader className="pb-2">
-          <CardTitle className="text-base">Validation</CardTitle>
+          <CardTitle className="text-base">Checks & exceptions</CardTitle>
         </CardHeader>
         <CardContent>
           {inv.validation_results.length === 0 ? (

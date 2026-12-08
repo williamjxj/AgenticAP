@@ -69,8 +69,9 @@ async def test_quality_metrics_returns_correct_structure(client_with_db: AsyncCl
     
     # Check summary structure
     assert "total_invoices" in data["summary"]
-    assert "completed_invoices" in data["summary"]
-    assert "overall_accuracy" in data["summary"]
+    assert data["summary"]["field_accuracy"] is None
+    assert "critical_fields_complete_rate" in data["summary"]
+    assert "review_candidate_rate" in data["summary"]
     
     # Check by_format structure
     if len(data["by_format"]) > 0:

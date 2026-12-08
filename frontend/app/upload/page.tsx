@@ -10,6 +10,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { useUploadFiles } from "@/lib/hooks/use-upload-files";
 import { ApiError } from "@/lib/api-client";
@@ -41,6 +42,10 @@ export default function UploadPage() {
       toast.error("Choose at least one non-empty file.");
       return;
     }
+    if (!category) {
+      toast.error("Choose a market and language profile for this batch.");
+      return;
+    }
     try {
       const res = await upload.mutateAsync({
         files,
@@ -51,7 +56,7 @@ export default function UploadPage() {
       });
       setLastResult(res);
       const { failed, skipped, successful } = res.data;
-      toast.success(`Upload accepted: ${successful} queued, ${failed} failed, ${skipped} skipped.`);
+      toast.success(`Batch received: ${successful} queued, ${failed} failed, ${skipped} skipped.`);
       if (successful > 0) {
         setFiles([]);
       }
@@ -62,27 +67,38 @@ export default function UploadPage() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl space-y-8">
+    <div className="mx-auto max-w-2xl space-y-6">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight">Upload</h1>
-        <p className="text-sm text-muted-foreground">
-          Files are sent to <code className="rounded bg-muted px-1">POST /api/v1/uploads</code>. Processing
-          runs asynchronously; queued rows below poll <code className="rounded bg-muted px-1">…/status</code>{" "}
-          until finished.
+        <h1 className="text-2xl font-semibold tracking-tight">Add sample invoices</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Upload a customer-approved batch to see extracted fields and review checks in the invoice queue.
         </p>
       </div>
 
-      <form className="space-y-6" onSubmit={onSubmit}>
+      <form className="space-y-4" onSubmit={onSubmit}>
+        <div className="grid gap-2">
+          <Label htmlFor="market-profile">Invoice market / language</Label>
+          <Select value={category} onValueChange={(value) => value && setCategory(value)}>
+            <SelectTrigger id="market-profile"><SelectValue placeholder="Choose a profile" /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="canada_en">Canada · English</SelectItem>
+              <SelectItem value="china_zh">China · 中文</SelectItem>
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">Choose one profile for the batch. It labels and filters the invoices; currency and tax still come only from document evidence.</p>
+        </div>
         <UploadDropzone files={files} onFilesChange={setFiles} disabled={upload.isPending} />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Options</CardTitle>
-            <CardDescription>Optional metadata and ingest settings (same as the API form fields).</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
+        <details className="rounded-lg border border-border bg-card px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium">Advanced options</summary>
+          <Card className="mt-3 border-0 shadow-none">
+            <CardHeader className="px-0 pt-1">
+              <CardTitle className="text-sm">Batch details</CardTitle>
+              <CardDescription>Optional labels and duplicate handling. Defaults work for most pilot batches.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4 px-0 pb-0">
             <div className="grid gap-2">
-              <Label htmlFor="upload-subfolder">Subfolder under data/</Label>
+              <Label htmlFor="upload-subfolder">Save under folder</Label>
               <Input
                 id="upload-subfolder"
                 value={subfolder}
@@ -91,29 +107,16 @@ export default function UploadPage() {
                 autoComplete="off"
               />
             </div>
-            <div className="grid gap-2 sm:grid-cols-2 sm:gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="upload-category">Category</Label>
-                <Input
-                  id="upload-category"
-                  value={category}
-                  onChange={(e) => setCategory(e.target.value)}
-                  disabled={upload.isPending}
-                  placeholder="optional"
-                  autoComplete="off"
-                />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="upload-group">Group</Label>
-                <Input
-                  id="upload-group"
-                  value={group}
-                  onChange={(e) => setGroup(e.target.value)}
-                  disabled={upload.isPending}
-                  placeholder="optional"
-                  autoComplete="off"
-                />
-              </div>
+            <div className="grid gap-2">
+              <Label htmlFor="upload-group">Batch name</Label>
+              <Input
+                id="upload-group"
+                value={group}
+                onChange={(e) => setGroup(e.target.value)}
+                disabled={upload.isPending}
+                placeholder="optional"
+                autoComplete="off"
+              />
             </div>
             <label className="flex items-center gap-2 text-sm">
               <input
@@ -125,15 +128,16 @@ export default function UploadPage() {
               />
               Force reprocess (ignore duplicate hash)
             </label>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </details>
 
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={upload.isPending || files.length === 0}>
-            {upload.isPending ? "Uploading…" : "Upload"}
+          <Button type="submit" disabled={upload.isPending || files.length === 0 || !category}>
+            {upload.isPending ? "Uploading…" : "Upload sample batch"}
           </Button>
           <Link href="/invoices" className={cn(buttonVariants({ variant: "outline" }))}>
-            Open invoices
+            View invoice queue
           </Link>
         </div>
       </form>
@@ -141,7 +145,7 @@ export default function UploadPage() {
       {lastResult ? (
         <Card>
           <CardHeader>
-            <CardTitle>Last response</CardTitle>
+            <CardTitle>Batch status</CardTitle>
             <CardDescription>
               {lastResult.data.successful} successful, {lastResult.data.failed} failed, {lastResult.data.skipped}{" "}
               skipped (total {lastResult.data.total})

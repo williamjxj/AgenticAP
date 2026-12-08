@@ -119,9 +119,6 @@ class MathCheckSubtotalTaxRule(ValidationRule):
             )
 
 
-        return results
-
-
 class DateConsistencyRule(ValidationRule):
     """Validates that due_date is on or after invoice_date."""
 
@@ -238,12 +235,45 @@ class VendorSanityRule(ValidationRule):
         )
 
 
+class RequiredInvoiceFieldsRule(ValidationRule):
+    """Flags core invoice fields that need a person to verify or complete."""
+
+    def __init__(self):
+        super().__init__(
+            name="required_invoice_fields",
+            description="Checks that core invoice fields were extracted",
+        )
+
+    async def validate(self, extracted_data: ExtractedDataSchema) -> ValidationRuleResult:
+        required_fields = {
+            "vendor_name": extracted_data.vendor_name,
+            "invoice_number": extracted_data.invoice_number,
+            "invoice_date": extracted_data.invoice_date,
+            "total_amount": extracted_data.total_amount,
+            "currency": extracted_data.currency,
+        }
+        missing = [name for name, value in required_fields.items() if value is None or value == ""]
+        if missing:
+            return ValidationRuleResult(
+                rule_name=self.name,
+                rule_description=self.description,
+                status="warning",
+                error_message=f"Needs human review: missing or unclear {', '.join(missing)}.",
+            )
+        return ValidationRuleResult(
+            rule_name=self.name,
+            rule_description=self.description,
+            status="passed",
+        )
+
+
 class ValidationFramework:
     """Framework for running validation rules."""
 
     def __init__(self):
         """Initialize validation framework with default rules."""
         self.rules: list[ValidationRule] = [
+            RequiredInvoiceFieldsRule(),
             MathCheckSubtotalTaxRule(),
             DateConsistencyRule(),
             LineItemMathRule(),

@@ -29,10 +29,11 @@ async def get_quality_metrics(
     """Get aggregated quality metrics for the dashboard.
     
     Returns quality metrics including:
-    - Overall summary (total invoices, completion rates, average confidence)
+    - Key-field completeness and candidate review rates
+    - Field accuracy only when reference values have been reviewer-confirmed
     - Metrics grouped by file format
     - Missing fields breakdown
-    - Low confidence invoices
+    - Invoices with missing or uncalibrated confidence values that merit review
     
     Query Parameters:
         date_from: Start date for filtering (ISO 8601 format)
@@ -56,46 +57,29 @@ async def get_quality_metrics(
     by_format = await get_quality_by_format(session)
     low_confidence = await get_low_confidence_invoices(session, confidence_threshold=0.7)
     
-    # Calculate additional metrics
-    failed_invoices = summary["total_invoices"] - summary["critical_fields_complete"]["vendor_name"]
-    completed_invoices = summary["critical_fields_complete"]["vendor_name"]
-    
-    # Calculate overall accuracy (% of invoices with all critical fields)
-    overall_accuracy = 0.0
-    if summary["total_invoices"] > 0:
-        all_fields_complete = min(
-            summary["critical_fields_complete"]["vendor_name"],
-            summary["critical_fields_complete"]["invoice_number"],
-            summary["critical_fields_complete"]["total_amount"],
-        )
-        overall_accuracy = all_fields_complete / summary["total_invoices"]
-    
-    # Calculate STP rate (invoices with high confidence and all fields)
-    stp_count = sum(
-        1 for inv in low_confidence
-        if all([
-            (inv.get("vendor_confidence") or 0) >= 0.7,
-            (inv.get("invoice_num_confidence") or 0) >= 0.7,
-            (inv.get("total_confidence") or 0) >= 0.7,
-        ])
-    )
-    stp_rate = 1.0 - (len(low_confidence) / summary["total_invoices"]) if summary["total_invoices"] > 0 else 0.0
+    total = summary["total_invoices"]
+    complete_count = summary["all_critical_fields_present"]
+    complete_rate = complete_count / total if total else 0.0
+    review_candidate_rate = len(low_confidence) / total if total else 0.0
     
     # Build response
     response_data = {
         "summary": {
             "total_invoices": summary["total_invoices"],
-            "completed_invoices": completed_invoices,
-            "failed_invoices": failed_invoices,
-            "overall_accuracy": round(overall_accuracy, 2),
-            "stp_rate": round(stp_rate, 2),
+            "field_accuracy": None,
+            "field_accuracy_status": "requires_reviewer_confirmed_reference_values",
+            "critical_fields_complete_count": complete_count,
+            "critical_fields_complete_rate": round(complete_rate, 2),
+            "review_candidate_count": len(low_confidence),
+            "review_candidate_rate": round(review_candidate_rate, 2),
+            "confidence_note": "Model confidence is not calibrated accuracy or a recorded review outcome.",
         },
         "by_format": [
             {
                 "file_type": item["file_type"],
                 "total": item["total"],
                 "critical_fields_complete_pct": round(
-                    item["vendor_extracted"] / item["total"] if item["total"] > 0 else 0, 2
+                    item["critical_fields_present"] / item["total"] if item["total"] > 0 else 0, 2
                 ),
                 "avg_vendor_confidence": round(item["avg_vendor_conf"], 2),
                 "avg_invoice_number_confidence": round(item["avg_invoice_num_conf"], 2),
@@ -124,7 +108,7 @@ async def get_quality_metrics(
     logger.info(
         "Quality metrics returned",
         total=summary["total_invoices"],
-        accuracy=overall_accuracy,
+        critical_fields_complete_rate=complete_rate,
     )
     
     return {
@@ -139,7 +123,7 @@ async def get_quality_trends(
     date_from: date = Query(..., description="Start date for trend data"),
     date_to: date = Query(..., description="End date for trend data"),
     granularity: str = Query("day", description="Time granularity (day, week, month)"),
-    metric: str = Query("all", description="Specific metric (accuracy, confidence, stp_rate, all)"),
+    metric: str = Query("all", description="Metric (critical_fields_complete_rate, confidence, review_candidates, all)"),
 ):
     """Get quality metrics trends over time.
     
@@ -149,7 +133,7 @@ async def get_quality_trends(
         date_from: Start date (required)
         date_to: End date (required)
         granularity: Time granularity (day, week, month)
-        metric: Specific metric to retrieve (accuracy, confidence, stp_rate, all)
+        metric: Completeness, confidence context, review candidates, or all metrics
     
     Returns:
         JSON response with trend data
@@ -172,8 +156,8 @@ async def get_quality_trends(
         "granularity": granularity,
         "series": [
             {
-                "metric": "overall_accuracy",
-                "label": "Overall Extraction Accuracy",
+                "metric": "critical_fields_complete_rate",
+                "label": "Critical Fields Present",
                 "data_points": [],
             }
         ],

@@ -31,7 +31,7 @@ Aligned with `pyproject.toml` (exact versions live there).
 | **OCR** | **PaddleOCR** for raster images (and rasterized PDF pages in OCR fallback); PDF text via Docling / PyPDF |
 | **Persistence** | PostgreSQL, **pgvector**, **pgqueuer** |
 | **API** | **FastAPI** (`interface/api/`), async SQLAlchemy, Pydantic v2 |
-| **UI** | **Streamlit** (`interface/dashboard/`); optional **Next.js** in `frontend/` (same API) |
+| **UI** | **Next.js + React** (`frontend/`), Tailwind CSS and shadcn-style components; Streamlit remains available as a legacy dashboard |
 | **Migrations** | **Alembic** |
 | **Deployment** | **Docker Compose**; local workflows via `bin/*.sh` |
 
@@ -46,34 +46,16 @@ PyPI keywords include `invoice`, `ocr`, `rag`, `fastapi`, `streamlit`; other hea
 | **`brain/`** | Agent-style logic (e.g. chatbot orchestration, retrieval helpers) |
 | **`core/`** | Config, database, models, OCR registry, resilience hooks |
 | **`ingestion/`** | File discovery, PDF / Excel / image processors, handoff to extraction |
-| **`interface/`** | FastAPI REST API and Streamlit UI |
-| **`frontend/`** | Next.js + Tailwind + shadcn (optional) |
+| **`interface/`** | FastAPI REST API and legacy Streamlit dashboard |
+| **`frontend/`** | React web UI: invoice queue, upload, review details, pilot metrics, OCR and invoice chat |
 | **`scripts/`** | CLI (e.g. `process_invoices.py`: concurrency, background queue, recursive scan) |
-| **`specs/`** | Design specs, OpenAPI drafts, migration plans |
+| **`specs/`** | Local Spec Kit plans (gitignored; not needed to run the app) |
 | **`tests/`** | Pytest (unit, integration, contract) |
 | **`bin/`** | Setup, API, dashboard, batch processing |
 
 Folders like **`.cursor/`** or **`.agent/`** (if present) are editor-only—not part of the runtime app.
 
 ---
-
-## Screenshots
-
-| Overview | Invoice list & bulk actions |
-|----------|-----------------------------|
-| ![AI-Invoice Review Dashboard – overview, filters, and status distribution](assets/1.png) | ![Invoice list table with confidence scores (80%-100%)](assets/2.png) |
-
-| Detail & extracted data | Validation |
-|-------------------------|------------|
-| ![Single invoice view with file preview and extracted fields](assets/3.png) | ![Validation rules: passed, failed, and warnings](assets/4.png) |
-
-| Upload | Chat |
-|--------|------|
-| ![Drag-and-drop upload for PDF, Excel, and images](assets/5.png) | ![Natural-language chatbot with vendor search](assets/6.png) |
-
-| Quality | Financial summary |
-|---------|---------------------|
-| ![Extraction quality with confidence percentages](assets/7.png) | ![Total amount, tax, currency distribution](assets/8.png) |
 
 ---
 
@@ -90,19 +72,17 @@ docker-compose up -d
 
 ### Setup and run
 ```bash
-# venv, deps, .env, DB, migrations
-./bin/setup.sh
+# Initial setup (venv, dependencies, database, migrations)
+./bin/start-1.sh
 
-# API (dev reload)
-./bin/api.sh start
+# Start the full demo (React UI → http://localhost:3000, API → http://localhost:8000)
+./bin/demo.sh
 
-# API (no reload, e.g. batch)
-./bin/api.sh safe
+# Streamlit dashboard (legacy UI, port 8501)
+./bin/frontend-3.sh
 
-./bin/api.sh restart
-
-# Streamlit dashboard → http://localhost:8501
-./bin/dashboard.sh
+# API only (port 8000)
+./bin/backend-2.sh
 ```
 
 ---
@@ -111,9 +91,9 @@ docker-compose up -d
 
 ### Batch processing
 ```bash
-./bin/process_invoices.sh
+./bin/process-4.sh
 
-# Or: activate the venv from ./bin/setup.sh, then:
+# Requires the API started by ./bin/backend-2.sh (or ./bin/demo.sh).
 python scripts/process_invoices.py --dir data --recursive --concurrency 2
 python scripts/process_invoices.py --dir data --recursive --background
 ```
@@ -128,9 +108,10 @@ curl -X POST "http://localhost:8000/api/v1/invoices/process" \
 ```
 
 ### Where to look
-- **Streamlit:** [http://localhost:8501](http://localhost:8501)
+- **React web UI:** [http://localhost:3000](http://localhost:3000) (started by `./bin/demo.sh`)
+- **Streamlit legacy dashboard:** [http://localhost:8501](http://localhost:8501) (`./bin/frontend-3.sh`)
 - **OpenAPI / docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
-- **Next.js (optional):** `cd frontend && npm run dev` — set `NEXT_PUBLIC_API_URL` to the API base including `/api/v1`.
+- **Frontend development:** `cd frontend && NEXT_PUBLIC_API_URL=http://127.0.0.1:8000/api/v1 npm run dev`.
 
 ---
 
@@ -263,26 +244,15 @@ graph TB
 
 ---
 
-## Roadmap
+## Pilot scope
 
-**In design / upcoming**
-
-- LangGraph-style **multi-agent orchestration** for ingestion and extraction
-- **Hybrid retrieval subsystem** (stronger vector + SQL fusion)
-- Autonomous **intake agent** (document type, origin, quality) before routing
-- **Hybrid retrieval agent** for vendor / GL / PO resolution (vector + SQL)
-- **Validation & exception agent** with clearer escalation paths
-- **Reconciliation agent** toward accounting schemas and audit trails
+The first paid pilot is a bounded test on a customer-approved invoice batch. It focuses on English and Chinese invoice intake, human review of uncertain fields, and a report of verified field accuracy, review share, and hands-on time. Broader accounting automation should follow evidence from the sample, not precede it.
 
 ---
 
 ## Documentation
 
-- **[Technical stack & architecture](./docs/tech-stack.md)** — Layers, alternatives, processing logic
-- **[Setup & scaffold](./docs/setup-scaffold-1.md)** — Step-by-step setup
-- **[Dashboard improvements](./docs/002-dashboard-improvements.md)** — Analytics, export, filters, bulk actions
-- **[Dataset upload UI](./docs/003-dataset-upload-ui-implementation.md)** — Web upload flow
-- **[Invoice chatbot](./docs/004-invoice-chatbot-implementation.md)** — RAG-backed chat
+- **[Docs index](./docs/README.md)** — Maintained technical notes and product plan
 - **[Duplicate processing logic](./docs/duplicate-processing-logic.md)** — Hashing and versioning
-- **[Resilient configuration](./docs/resilient-configuration.md)** — Module plugability and runtime APIs
-- **[Docs index](./docs/README.md)** — Full index and RAG notes
+- **[Resilient configuration](./docs/resilient-configuration.md)** — Runtime module configuration
+- **[Product and pilot plan](./docs/AgenticAP-GTM-Market-Development-Plan.md)** — Initial market and pilot assumptions

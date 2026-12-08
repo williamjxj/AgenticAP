@@ -3,11 +3,11 @@
 **Document**: Query Strategy Analysis  
 **Date**: February 2026  
 **Status**: Production Recommendation  
-**Related**: [Invoice Chatbot Implementation](./004-invoice-chatbot-implementation.md)
+**Related implementation**: [Chatbot engine](../brain/chatbot/engine.py)
 
 ## Executive Summary
 
-The AI-Invoice chatbot currently implements a **cascading fallback query strategy** (vector search → SQL fallback) that is sufficient for MVP but should be upgraded to **parallel hybrid search** before production deployment for financial data reliability.
+This note analyzes the chatbot's cascading fallback query strategy (vector search → SQL fallback) and proposes parallel hybrid search as a possible future improvement. Treat recommendations as design guidance and check the implementation before relying on them.
 
 **Current Status**: ✅ Cascade (MVP-Ready)  
 **Recommendation**: 🔄 Upgrade to Parallel Hybrid (Pre-Production Priority)  
@@ -583,7 +583,7 @@ async def _retrieve_invoices(self, query: str, intent: QueryIntent) -> List[UUID
 
 ## References
 
-- [Invoice Chatbot Implementation](./004-invoice-chatbot-implementation.md) - Current cascade implementation details
+- [Chatbot engine](../brain/chatbot/engine.py) - Current retrieval implementation
 - [ChatbotEngine Source](../brain/chatbot/engine.py) - Current cascade retrieval logic
 - [VectorRetriever Source](../brain/chatbot/vector_retriever.py) - Vector search implementation
 - [PostgreSQL Full-Text Search Docs](https://www.postgresql.org/docs/current/textsearch.html)

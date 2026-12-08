@@ -70,7 +70,8 @@ def test_list_invoices_extended_filter_params_accepted():
     response = client.get(
         "/api/v1/invoices?"
         "search=acme&vendor=ven&min_amount=0&max_amount=999999&confidence=0.5"
-        "&validation_status=all_passed&date_from=2020-01-01&date_to=2025-12-31"
+        "&validation_status=all_passed&category=china_zh"
+        "&date_from=2020-01-01&date_to=2025-12-31"
     )
     assert response.status_code == 200
     data = response.json()

@@ -12,6 +12,7 @@ export type InvoiceListQueryInput = {
   max_amount?: number;
   confidence?: number;
   validation_status?: string;
+  category?: string;
   date_from?: string;
   date_to?: string;
   sort_by?: string;
