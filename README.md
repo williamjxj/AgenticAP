@@ -8,7 +8,7 @@ It covers the lifecycle from ingestion through extraction, validation, and routi
 
 See how AgenticAP takes invoices from mixed-format intake through validation and source-grounded retrieval.
 
-[![Watch the AgenticAP project introduction](docs/assets/agenticap-intro-poster.jpg)](docs/assets/agenticap-intro.mp4)
+https://github.com/user-attachments/assets/67477f78-e785-410e-9d5c-c522d2b3b12c
 
 [Open or download the video](docs/assets/agenticap-intro.mp4) · [English captions](docs/assets/agenticap-intro.en.srt)
 
