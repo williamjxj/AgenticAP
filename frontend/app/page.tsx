@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, Bot, FileSearch, Files, ScanText, Upload } from "lucide-react";
+import { ArrowRight, Bot, ChartNoAxesCombined, FileSearch, Files, ScanText, Upload } from "lucide-react";
 
+import { InvoiceVolumeChart, StatusDonut } from "@/components/analytics/metric-charts";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { InvoiceTable } from "@/components/invoices/invoice-table";
 import { useInvoices } from "@/lib/hooks/use-invoices";
 import { useStatusDistribution } from "@/lib/hooks/use-status-distribution";
 import { useQualityMetrics } from "@/lib/hooks/use-quality-metrics";
+import { useTimeSeries } from "@/lib/hooks/use-time-series";
 import { cn } from "@/lib/utils";
 
 const shortcuts = [
@@ -16,18 +18,17 @@ const shortcuts = [
   { href: "/invoices", title: "Review queue", detail: "Filter and inspect invoices", icon: Files },
   { href: "/chatbot", title: "Ask invoices", detail: "Query processed records", icon: Bot },
   { href: "/ocr-compare", title: "OCR tools", detail: "Run extraction on a file", icon: ScanText },
+  { href: "/quality", title: "Pilot metrics", detail: "Completeness and review signals", icon: ChartNoAxesCombined },
 ];
 
 export default function HomePage() {
   const invoices = useInvoices({ page: 1, page_size: 6, sort_by: "created_at", sort_order: "desc" });
   const distribution = useStatusDistribution();
+  const timeSeries = useTimeSeries();
   const quality = useQualityMetrics();
   const total = quality.data?.data.summary.total_invoices ?? invoices.data?.pagination.total_items ?? 0;
   const reviewCandidates = quality.data?.data.summary.review_candidate_count;
   const completeRate = quality.data?.data.summary.critical_fields_complete_rate;
-  const statuses = distribution.data ?? {};
-  const statusEntries = Object.entries(statuses).sort((a, b) => b[1] - a[1]);
-  const maxStatus = Math.max(1, ...statusEntries.map(([, count]) => count));
 
   return (
     <div className="space-y-7">
@@ -49,6 +50,25 @@ export default function HomePage() {
 
       <div className="grid gap-4 xl:grid-cols-[1.5fr_1fr]">
         <Card className="shadow-none">
+          <CardHeader><CardTitle>Invoice volume</CardTitle><p className="text-xs text-muted-foreground">Daily documents added to the workspace</p></CardHeader>
+          <CardContent>
+            {timeSeries.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Loading volume…</p> : null}
+            {timeSeries.isError ? <p className="py-10 text-center text-sm text-destructive">Could not load invoice volume.</p> : null}
+            {!timeSeries.isPending && !timeSeries.isError ? <InvoiceVolumeChart data={timeSeries.data ?? []} /> : null}
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-none">
+          <CardHeader><CardTitle>Processing status</CardTitle><p className="text-xs text-muted-foreground">Live count by workflow state</p></CardHeader>
+          <CardContent className="space-y-4">
+            {distribution.isError ? <p className="text-sm text-destructive">Could not load status counts.</p> : null}
+            {distribution.isPending ? <p className="py-10 text-center text-sm text-muted-foreground">Loading status…</p> : null}
+            {!distribution.isPending && !distribution.isError ? <StatusDonut data={distribution.data ?? {}} /> : null}
+            <Link href="/quality" className="inline-flex items-center text-sm text-primary hover:underline">Open pilot results <ArrowRight className="ml-1 size-3.5" /></Link>
+          </CardContent>
+        </Card>
+
+        <Card className="shadow-none xl:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <div><CardTitle>Recent invoices</CardTitle><p className="mt-1 text-xs text-muted-foreground">Latest records added to this workspace</p></div>
             <Link href="/invoices" className="text-sm text-primary hover:underline">View queue <ArrowRight className="ml-1 inline size-3.5" /></Link>
@@ -61,21 +81,11 @@ export default function HomePage() {
           </CardContent>
         </Card>
 
-        <Card className="shadow-none">
-          <CardHeader><CardTitle>Processing status</CardTitle><p className="text-xs text-muted-foreground">Live counts from the invoice API</p></CardHeader>
-          <CardContent className="space-y-4">
-            {distribution.isError ? <p className="text-sm text-destructive">Could not load status counts.</p> : null}
-            {distribution.isPending ? <p className="text-sm text-muted-foreground">Loading status…</p> : null}
-            {!distribution.isPending && statusEntries.length === 0 ? <p className="rounded-md bg-muted/60 px-3 py-4 text-sm text-muted-foreground">No processing activity to summarize yet.</p> : null}
-            {statusEntries.map(([status, count]) => <div key={status}><div className="mb-1 flex justify-between text-sm"><span className="capitalize">{status.replaceAll("_", " ")}</span><span className="tabular-nums text-muted-foreground">{count}</span></div><div className="h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(3, (count / maxStatus) * 100)}%` }} /></div></div>)}
-            <Link href="/quality" className="inline-flex items-center text-sm text-primary hover:underline">Open pilot results <ArrowRight className="ml-1 size-3.5" /></Link>
-          </CardContent>
-        </Card>
       </div>
 
       <section>
         <h2 className="mb-3 text-base font-semibold">Workspace tools</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
           {shortcuts.map(({ href, title, detail, icon: Icon }) => <Link key={href} href={href} className="group rounded-xl border bg-card p-4 transition-colors hover:border-primary/40 hover:bg-muted/30"><Icon className="size-4 text-muted-foreground" /><div className="mt-3 flex items-center justify-between"><span className="text-sm font-medium">{title}</span><ArrowRight className="size-4 text-muted-foreground transition-transform group-hover:translate-x-0.5" /></div><p className="mt-1 text-xs text-muted-foreground">{detail}</p></Link>)}
         </div>
       </section>

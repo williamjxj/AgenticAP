@@ -108,6 +108,14 @@ def main():
 
     # Sidebar filters
     with st.sidebar:
+        st.link_button(
+            "Open React web UI ↗",
+            "http://127.0.0.1:3000",
+            type="secondary",
+            width="stretch",
+        )
+        st.caption("Switch between the React workspace and this Streamlit dashboard.")
+        st.divider()
         st.header("🔍 Filters")
         
         status_filter = st.selectbox(
@@ -135,14 +143,18 @@ def main():
         with col_amount2:
             amount_max = st.number_input("Max Amount", min_value=0.0, value=None, step=100.0, help="Maximum total amount")
         
-        confidence_min = st.slider(
+        confidence_threshold = st.selectbox(
             "Min Confidence",
-            min_value=0.0,
-            max_value=1.0,
-            value=None,
-            step=0.05,
-            help="Minimum extraction confidence (0.0-1.0)"
+            ["Any", "50%+", "70%+", "90%+"],
+            index=0,
+            help="Leave as Any to include records without a confidence score.",
         )
+        confidence_min = {
+            "Any": None,
+            "50%+": 0.5,
+            "70%+": 0.7,
+            "90%+": 0.9,
+        }[confidence_threshold]
         
         validation_status_filter = st.selectbox(
             "Validation Status",
@@ -305,10 +317,12 @@ def display_invoice_list(
         # Advanced Metrics
         completed_invoices = [inv for inv in all_invoices if get_status_value(inv.processing_status) == "completed"]
         avg_confidence = 0
+        conf_list = []
         if completed_invoices:
             conf_list = [float(inv.extracted_data.extraction_confidence) for inv in completed_invoices if inv.extracted_data and inv.extracted_data.extraction_confidence is not None]
             if conf_list:
                 avg_confidence = sum(conf_list) / len(conf_list)
+        confidence_label = f"{avg_confidence * 100:.1f}%" if conf_list else "Not recorded"
         
         col1, col2, col3, col4, col5, col6 = st.columns(6)
         with col1:
@@ -321,9 +335,9 @@ def display_invoice_list(
             st.metric("❌ Failed", status_counts.get("failed", 0))
         with col5:
             st.metric(
-                "🎯 Avg Model Confidence",
-                f"{avg_confidence*100:.1f}%",
-                help="Model-reported score, not measured extraction accuracy.",
+                "🎯 Model Confidence",
+                confidence_label,
+                help="Model-reported score, not measured extraction accuracy. Shows Not recorded when no scores are present.",
             )
         with col6:
             pending = status_counts.get("processing", 0) + status_counts.get("pending", 0) + status_counts.get("queued", 0)

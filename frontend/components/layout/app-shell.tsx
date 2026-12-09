@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   ChartNoAxesCombined,
+  ExternalLink,
   Files,
   LayoutDashboard,
   MessageSquareText,
@@ -53,8 +54,18 @@ export function AppShell({ children }: Readonly<{ children: React.ReactNode }>) 
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="border-b border-border px-5 py-3 md:px-8">
+        <header className="flex items-center justify-between gap-3 border-b border-border px-5 py-3 md:px-8">
           <p className="text-xs text-muted-foreground">Human-reviewed invoice capture · pilot workspace</p>
+          <a
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:px-3 sm:text-sm"
+            href="http://127.0.0.1:8501"
+            rel="noreferrer"
+            target="_blank"
+          >
+            <span className="hidden sm:inline">Open Streamlit dashboard</span>
+            <span className="sm:hidden">Streamlit</span>
+            <ExternalLink aria-hidden="true" className="size-3.5" />
+          </a>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 overflow-auto p-4 md:p-8">{children}</main>
       </div>
