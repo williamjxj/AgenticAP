@@ -4,6 +4,14 @@
 
 It covers the lifecycle from ingestion through extraction, validation, and routing. Broader goals (GL coding, approvals, ERP handoff) are on the [roadmap](#roadmap).
 
+## AgenticAP in 67 seconds
+
+See how AgenticAP takes invoices from mixed-format intake through validation and source-grounded retrieval.
+
+[![Watch the AgenticAP project introduction](docs/assets/agenticap-intro-poster.jpg)](docs/assets/agenticap-intro.mp4)
+
+[Open or download the video](docs/assets/agenticap-intro.mp4) · [English captions](docs/assets/agenticap-intro.en.srt)
+
 ---
 
 ## What this platform does

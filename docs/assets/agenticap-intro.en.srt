@@ -1,0 +1,55 @@
+1
+00:00:00,000 --> 00:00:03,100
+Invoices don't arrive in one neat format.
+
+2
+00:00:03,100 --> 00:00:07,367
+One may be a PDF, another a spreadsheet, another a scan.
+
+3
+00:00:07,367 --> 00:00:10,167
+AgenticAP gives them one intake path.
+
+4
+00:00:10,533 --> 00:00:17,600
+It checks file content hashes to catch duplicates, then routes each document to the processor built for its format.
+
+5
+00:00:17,933 --> 00:00:23,333
+The extracted source text feeds structured AI extraction.
+
+6
+00:00:23,333 --> 00:00:27,133
+Fields map into a shared invoice schema.
+
+7
+00:00:27,500 --> 00:00:29,967
+Validation checks the result.
+
+8
+00:00:29,967 --> 00:00:34,700
+A failed check can trigger another extraction strategy.
+
+9
+00:00:34,700 --> 00:00:38,367
+Remaining uncertainty goes to human review.
+
+10
+00:00:38,733 --> 00:00:41,966
+Validated data is stored in PostgreSQL.
+
+11
+00:00:41,966 --> 00:00:50,300
+Semantic search uses original filename and OCR text, not extracted fields; structured totals use SQL.
+
+12
+00:00:50,667 --> 00:00:55,500
+Ask a question in chat and AgenticAP retrieves from stored records.
+
+13
+00:00:55,500 --> 00:01:00,667
+Document questions use source-text retrieval; structured totals use SQL.
+
+14
+00:01:00,667 --> 00:01:05,267
+A clearer path from mixed invoices to data your team can review.
