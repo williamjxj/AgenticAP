@@ -19,13 +19,11 @@ This folder contains the published video deliverables. The editable OpenMontage 
 
 ## Production workflow
 
-1. **Research and scope:** Read the public AgenticAP repository, its architecture-diagram page, and the checked-out project's README/docs. Keep the video within current capabilities; approvals, ERP handoff, and payment remain roadmap items.
-2. **Proposal and script:** OpenMontage recorded the audience, concept, factual sources, voice approach, and six timestamped narration sections. Durations were set from measured narration lengths, not estimated from text alone.
-3. **Narration and assets:** Generate each section with Edge TTS. Copy narration and the selected music into the Remotion project's `public/` directory so Remotion can resolve them with `staticFile()`.
-4. **Animation:** Author `Composition.tsx` and `Root.tsx` as a hand-built Remotion composition. The six scenes show mixed-format intake, duplicate control and routing, schema extraction, validation and human review, the semantic-search/SQL boundary, and a source-linked answer. The lower caption band uses the reviewed script text.
-5. **Render:** Run OpenMontage's `VideoCompose` with `operation: "render"`, `render_runtime: "remotion"`, and `composition_mode: "atelier"`. Supply the edit decisions, asset manifest, proposal packet, script text, project entry, props, art direction, and project-local public directory. The OpenMontage project README in the generated workspace contains a starter call.
-6. **Review:** Probe the MP4 with ffprobe, sample frames across all six scenes, and check narration/music presence, clipping, captions, and proposal/runtime consistency. The recorded final review passed.
-7. **README playback:** The MP4 is also uploaded to GitHub as a user attachment. The root README links its poster JPG to that hosted attachment; the repository MP4 remains available as a download. Uploading the attachment and rendering the video are separate steps.
+![Seven-stage AgenticAP video production workflow](./agenticap-video-production-workflow.png)
+
+[Open the standalone workflow diagram](./agenticap-video-production-workflow.html).
+
+The flow runs from verified project research to a hosted video. Its focal stage is the custom Remotion animation; GitHub attachment hosting is a separate publishing step after rendering.
 
 ## Reproduction workspace
 
