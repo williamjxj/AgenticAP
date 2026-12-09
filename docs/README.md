@@ -8,6 +8,7 @@ Start with the [project README](../README.md) for setup, commands, architecture,
 | --- | --- |
 | [Product and pilot plan](./AgenticAP-GTM-Market-Development-Plan.md) | Initial market assumptions and a customer-sample pilot |
 | [Duplicate processing](./duplicate-processing-logic.md) | Hashing, duplicate detection, and version handling |
+| [Full data import and vector indexing](../scripts/README.md#processing) | Idempotent `data/` import, audit report, OCR language profiles, and vector backfill commands |
 | [Query strategy analysis](./query-strategy-analysis.md) | Retrieval design notes; recommendations are proposals unless reflected in code |
 | [Resilient configuration](./resilient-configuration.md) | Runtime module/stage configuration concepts and APIs |
 

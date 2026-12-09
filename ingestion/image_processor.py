@@ -7,9 +7,9 @@ import tempfile
 from mimetypes import guess_type
 from pathlib import Path
 from typing import Any
+import pillow_avif  # noqa: F401  # Registers AVIF decoding with Pillow.
 from PIL import Image
 
-from core.config import settings
 from core.logging import get_logger
 from core.ocr.configuration import resolve_provider
 
@@ -269,9 +269,27 @@ async def _process_image_with_paddleocr(file_path: Path) -> dict[str, Any]:
     else:
         logger.info(resource_msg)
 
+    # PaddleOCR's decoder may silently return no text for AVIF input. Convert
+    # AVIF through Pillow first, then pass a standard PNG path to OCR.
+    temporary_paths: set[str] = set()
+    ocr_source_path = file_path
+    if file_path.suffix.lower() == ".avif":
+        with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as temp_file:
+            converted_path = Path(temp_file.name)
+        try:
+            with Image.open(file_path) as image:
+                image.convert("RGB").save(converted_path, format="PNG")
+        except Exception:
+            converted_path.unlink(missing_ok=True)
+            raise
+        temporary_paths.add(str(converted_path))
+        ocr_source_path = converted_path
+
     # Resize image to reduce memory pressure if it's large
-    ocr_input_path = resize_image_for_ocr(file_path)
-    is_temporary = ocr_input_path != str(file_path)
+    ocr_input_path = resize_image_for_ocr(ocr_source_path)
+    was_resized = ocr_input_path != str(ocr_source_path)
+    if ocr_input_path != str(ocr_source_path):
+        temporary_paths.add(ocr_input_path)
 
     try:
         # Get OCR engine (non-blocking initialization)
@@ -375,7 +393,7 @@ async def _process_image_with_paddleocr(file_path: Path) -> dict[str, Any]:
                 "processor": "paddleocr",
                 "avg_confidence": avg_confidence,
                 "line_count": len(extracted_text),
-                "was_resized": is_temporary,
+                "was_resized": was_resized,
             },
         }
 
@@ -400,11 +418,13 @@ async def _process_image_with_paddleocr(file_path: Path) -> dict[str, Any]:
         # Re-raise with context for orchestrator to handle
         raise RuntimeError(f"Image processing failed ({error_type}): {str(e)}") from e
     finally:
-        # Cleanup temporary file if created
-        if "is_temporary" in locals() and is_temporary and "ocr_input_path" in locals() and os.path.exists(ocr_input_path):
+        # Cleanup any converted/resized OCR images.
+        for temporary_path in temporary_paths:
             try:
-                os.unlink(ocr_input_path)
-                logger.debug("Cleaned up temporary OCR input file", path=ocr_input_path)
+                os.unlink(temporary_path)
+                logger.debug("Cleaned up temporary OCR input file", path=temporary_path)
+            except FileNotFoundError:
+                pass
             except Exception as cleanup_error:
                 logger.warning(f"Failed to cleanup temporary OCR input file: {str(cleanup_error)}")
 

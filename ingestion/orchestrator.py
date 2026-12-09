@@ -6,15 +6,16 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import delete, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from brain.extractor import extract_invoice_data
-from brain.schemas import ExtractedDataSchema
 from brain.validator import get_validation_framework
-from core.database import get_session
 from core.encryption import FileEncryption
 from core.logging import get_logger
-from core.models import ExtractedData, Invoice, ProcessingJob, ProcessingStatus, ValidationResult, ValidationStatus
+from core.models import ExtractedData, Invoice, ProcessingStatus, ValidationResult, ValidationStatus
+from core.invoice_category import infer_invoice_category
+from core.vector_index import upsert_invoice_embedding
 from ingestion.excel_processor import process_excel
 from ingestion.file_discovery import get_file_type, is_supported_file
 from ingestion.file_hasher import calculate_file_hash
@@ -82,23 +83,50 @@ async def process_invoice_file(
     file_type = get_file_type(file_path)
 
     # Check for existing invoice with same hash (get the latest version)
-    from sqlalchemy import select
-
     existing_invoice_stmt = (
         select(Invoice)
         .where(Invoice.file_hash == file_hash)
         .order_by(Invoice.version.desc())
         .limit(1)
+        .with_for_update()
     )
     result = await session.execute(existing_invoice_stmt)
     existing_invoice = result.scalar_one_or_none()
 
-    # Determine version
+    # Do not create a second row for a duplicate source file. Failed work is
+    # retried in place so the invoice keeps one stable identity.
     if existing_invoice and not force_reprocess:
-        version = existing_invoice.version + 1
-        logger.info("Reprocessing existing file", hash=file_hash[:8], version=version)
+        if existing_invoice.processing_status == ProcessingStatus.COMPLETED:
+            existing_source = await session.execute(
+                select(ExtractedData.raw_text).where(ExtractedData.invoice_id == existing_invoice.id)
+            )
+            if (existing_source.scalar_one_or_none() or "").strip():
+                logger.info(
+                    "Skipping duplicate invoice content",
+                    invoice_id=str(existing_invoice.id),
+                    file_hash=file_hash[:8],
+                    status=getattr(existing_invoice.processing_status, "value", existing_invoice.processing_status),
+                )
+                return existing_invoice
+
+        # Reuse the same invoice identity for failed or interrupted work. Clear
+        # all derived rows first so a retry cannot leave duplicate validations.
+        await session.execute(delete(ExtractedData).where(ExtractedData.invoice_id == existing_invoice.id))
+        await session.execute(delete(ValidationResult).where(ValidationResult.invoice_id == existing_invoice.id))
+        await session.execute(
+            text("DELETE FROM invoice_embeddings WHERE invoice_id = :invoice_id"),
+            {"invoice_id": existing_invoice.id},
+        )
+        invoice = existing_invoice
+        invoice.processing_status = ProcessingStatus.PROCESSING
+        invoice.error_message = None
+        invoice.processed_at = None
+        invoice.category = category or invoice.category
+        invoice.group = group or invoice.group
+        invoice.upload_metadata = upload_metadata or invoice.upload_metadata
+        logger.info("Retrying failed invoice in place", invoice_id=str(invoice.id), file_hash=file_hash[:8])
     else:
-        version = 1
+        version = existing_invoice.version + 1 if existing_invoice else 1
 
     # Encrypt file if encryption is enabled
     encrypted_file_path = None
@@ -107,7 +135,7 @@ async def process_invoice_file(
         try:
             encryption = FileEncryption(encryption_key)
             # Store encrypted file in a secure location
-            encrypted_dir = Path("data/encrypted")
+            encrypted_dir = data_dir / "encrypted"
             encrypted_dir.mkdir(exist_ok=True)
             encrypted_dest = encrypted_dir / f"{file_hash}.encrypted"
             encryption.encrypt_file(file_path, encrypted_dest)
@@ -121,24 +149,23 @@ async def process_invoice_file(
     if not group and len(file_path.relative_to(data_dir).parts) > 1:
         group = file_path.relative_to(data_dir).parts[0]
     
-    # Create invoice record
-    invoice = Invoice(
-        id=uuid.uuid4(),
-        storage_path=str(file_path.relative_to(data_dir)),
-        file_name=file_path.name,
-        category=category,
-        group=group,
-        job_id=job_id,
-        file_hash=file_hash,
-        file_size=file_size,
-        file_type=file_type,
-        version=version,
-        processing_status=ProcessingStatus.PROCESSING,
-        encrypted_file_path=encrypted_file_path,
-        upload_metadata=upload_metadata,
-    )
-
-    session.add(invoice)
+    if not existing_invoice or force_reprocess:
+        invoice = Invoice(
+            id=uuid.uuid4(),
+            storage_path=str(file_path.relative_to(data_dir)),
+            file_name=file_path.name,
+            category=category,
+            group=group,
+            job_id=job_id,
+            file_hash=file_hash,
+            file_size=file_size,
+            file_type=file_type,
+            version=version,
+            processing_status=ProcessingStatus.PROCESSING,
+            encrypted_file_path=encrypted_file_path,
+            upload_metadata=upload_metadata,
+        )
+        session.add(invoice)
     await session.flush()  # Get invoice ID
     
     logger.info(
@@ -201,9 +228,16 @@ async def process_invoice_file(
             stage="data_extraction",
         )
         extraction_start = time.time()
-        raw_text = processed_data.get("text", "")
+        raw_text = (processed_data.get("text", "") or "").strip()
+        if not raw_text:
+            raise ValueError("No source text could be extracted; structured fields were not accepted.")
+        resolved_category = category or infer_invoice_category(raw_text)
+        invoice.category = resolved_category
+        if upload_metadata is not None:
+            upload_metadata = {**upload_metadata, "category": resolved_category}
+            invoice.upload_metadata = upload_metadata
         extraction_metadata = dict(processed_data.get("metadata") or {})
-        extraction_metadata["market_category"] = category
+        extraction_metadata["market_category"] = resolved_category
         extracted_data = await extract_invoice_data(raw_text, extraction_metadata)
         extraction_duration = time.time() - extraction_start
         
@@ -283,7 +317,6 @@ async def process_invoice_file(
         await session.flush()
         
         # Validate that extracted data was stored
-        from sqlalchemy import select
         extracted_check = await session.execute(
             select(ExtractedData).where(ExtractedData.invoice_id == invoice.id)
         )
@@ -326,7 +359,7 @@ async def process_invoice_file(
                 raw_text,
                 extracted_data,
                 failed_validations,
-                metadata={"market_category": category},
+                metadata={"market_category": resolved_category},
             )
 
             # Update extracted record with refined data
@@ -358,6 +391,21 @@ async def process_invoice_file(
                     error_message=result.error_message,
                 )
                 session.add(refined_validation_record)
+
+        # Index only file name + OCR text from the source document. Extracted LLM
+        # fields are deliberately excluded from retrieval evidence.
+        vector_indexed = await upsert_invoice_embedding(
+            session,
+            invoice_id=str(invoice.id),
+            file_name=invoice.file_name,
+            raw_ocr_text=raw_text,
+        )
+        logger.info(
+            "Invoice source embedding stored",
+            invoice_id=str(invoice.id),
+            indexed=vector_indexed,
+            stage="vector_indexing",
+        )
 
         # Update invoice status
         from datetime import datetime, timezone

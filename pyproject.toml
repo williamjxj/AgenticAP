@@ -46,6 +46,7 @@ dependencies = [
     "datasets>=3.0.0",
     "imagehash>=4.3.0",
     "Pillow>=10.0.0",
+    "pillow-avif-plugin>=1.4.6",
 ]
 
 [project.optional-dependencies]

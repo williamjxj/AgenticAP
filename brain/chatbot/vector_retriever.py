@@ -1,14 +1,14 @@
 """Vector retrieval for invoice similarity search using pgvector."""
 
-from typing import List
+from typing import Any
 from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import text
-import numpy as np
 # Deferred import for sentence_transformers to handle missing dependency gracefully
 
 from core.config import settings
 from core.logging import get_logger
+from core.vector_index import get_embedding_model
 
 logger = get_logger(__name__)
 
@@ -19,7 +19,7 @@ class VectorRetriever:
     def __init__(self, model_name: str | None = None, session: AsyncSession | None = None):
         """Initialize vector retriever with embedding model."""
         self.model_name = model_name or settings.EMBED_MODEL
-        self.model: SentenceTransformer | None = None
+        self.model: Any | None = None
         self.session = session
         self._model_loaded = False
 
@@ -27,9 +27,8 @@ class VectorRetriever:
         """Lazy load the embedding model."""
         if not self._model_loaded:
             try:
-                from sentence_transformers import SentenceTransformer
                 logger.info("Loading embedding model", model=self.model_name)
-                self.model = SentenceTransformer(self.model_name)
+                self.model = get_embedding_model(self.model_name)
                 self._model_loaded = True
             except ImportError:
                 logger.warning(
@@ -44,7 +43,7 @@ class VectorRetriever:
         limit: int | None = None,
         threshold: float = 0.7,
         session: AsyncSession | None = None,
-    ) -> List[UUID]:
+    ) -> list[UUID]:
         """
         Search for similar invoices using vector similarity.
 
@@ -74,8 +73,6 @@ class VectorRetriever:
         try:
             # Embed query
             query_embedding = self.model.encode(query_text, convert_to_numpy=True)
-            embedding_dim = len(query_embedding)
-
             # Convert to PostgreSQL vector format
             # pgvector expects format: [0.1,0.2,0.3,...]
             query_vector_str = "[" + ",".join(map(str, query_embedding.tolist())) + "]"
@@ -86,9 +83,10 @@ class VectorRetriever:
             #   invoice_id UUID, embedding vector(N)
             # If table doesn't exist, fall back to simple text search
             query = text("""
-                SELECT invoice_id, embedding <=> :query_vector::vector AS distance
+                SELECT invoice_id, embedding <=> CAST(:query_vector AS vector) AS distance
                 FROM invoice_embeddings
-                WHERE embedding <=> :query_vector::vector < :threshold
+                WHERE model_name = :model_name
+                  AND embedding <=> CAST(:query_vector AS vector) < :threshold
                 ORDER BY distance
                 LIMIT :limit
             """)
@@ -97,6 +95,7 @@ class VectorRetriever:
                 query,
                 {
                     "query_vector": query_vector_str,
+                    "model_name": self.model_name,
                     "threshold": threshold,
                     "limit": limit,
                 },

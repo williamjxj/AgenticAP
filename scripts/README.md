@@ -7,6 +7,8 @@ Run scripts from the repository root with the project virtual environment active
 | Script | Purpose |
 | --- | --- |
 | `process_invoices.py` | Submit files under `data/` to the API; supports recursive batches and background processing |
+| `process_data_resources.py` | Inventory, content-deduplicate, process, and audit every supported source file under `data/`; use `--dry-run` to inspect first |
+| `reindex_invoice_vectors.py` | Idempotently backfill source OCR embeddings for completed invoices |
 | `process_hf_voxel51.py` | Process the local Voxel51 sample set |
 | `process_hf_mychen76.py` | Process the local MyChen76 sample set |
 | `process_hf_gokulraja.py` | Process the local GokulRaja sample set |

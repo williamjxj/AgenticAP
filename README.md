@@ -13,8 +13,8 @@ It covers the lifecycle from ingestion through extraction, validation, and routi
 | **Zero-template extraction** | The model reads layout and content variations and maps them to shared schemas—no fixed per-vendor layouts or manual template maintenance. |
 | **Self-correcting validation** | Failed checks can trigger alternate extraction strategies before an item is sent to human review. |
 | **Multi-format ingestion** | One funnel for **PDF**, **Excel/CSV**, and **images** (PNG, JPG, WEBP, etc.). |
-| **Duplicate control** | Content **hashing** and **versioning** to skip or control reprocessing ([details](./docs/duplicate-processing-logic.md)). |
-| **RAG & chat** | Query processed data via **pgvector** + sentence-transformers, with **SQL fallbacks** when vectors are unavailable (see RAG diagram below). |
+| **Duplicate control** | SHA-256 content hashing skips completed duplicates; failed or source-text-empty records retry in place, while explicit force reprocessing creates a new version ([details](./docs/duplicate-processing-logic.md)). |
+| **RAG & chat** | Semantic lookup uses source OCR text indexed in **pgvector** + sentence-transformers; structured counts and sums use SQL. Model-extracted fields are not used as vector evidence. |
 | **Resilience** | Pluggable-style configuration for runtime behavior ([resilient configuration](./docs/resilient-configuration.md)). |
 | **Scale-out helpers** | CLI **`--concurrency`** (default `2`) and **`--background`** to queue work through the API/job path. |
 | **REST API** | Async processing, uploads, exports, chat, quality, and OCR admin/compare under `/api/v1`. |
@@ -48,7 +48,7 @@ PyPI keywords include `invoice`, `ocr`, `rag`, `fastapi`, `streamlit`; other hea
 | **`ingestion/`** | File discovery, PDF / Excel / image processors, handoff to extraction |
 | **`interface/`** | FastAPI REST API and legacy Streamlit dashboard |
 | **`frontend/`** | React web UI: invoice queue, upload, review details, pilot metrics, OCR and invoice chat |
-| **`scripts/`** | CLI (e.g. `process_invoices.py`: concurrency, background queue, recursive scan) |
+| **`scripts/`** | CLI for API batches, content-deduplicated full-data imports, vector backfills, and diagnostics |
 | **`specs/`** | Local Spec Kit plans (gitignored; not needed to run the app) |
 | **`tests/`** | Pytest (unit, integration, contract) |
 | **`bin/`** | Setup, API, dashboard, batch processing |
@@ -100,6 +100,17 @@ python scripts/process_invoices.py --dir data --recursive --background
 
 Flags: `--dir` / `-d`, `--pattern` / `-p`, `--recursive` / `-r`, `--force` / `-f`, `--concurrency` / `-n` (default `2`), `--background` / `-b`, `--category` / `-c`, `--group` / `-g`, `--api-url`, `--data-root`. See `scripts/process_invoices.py --help`.
 
+### Full `data/` import with deduplication and audit
+Start the API first, then inventory and process supported source documents with automatic English/Chinese profile classification:
+
+```bash
+venv/bin/python scripts/process_data_resources.py --dry-run
+venv/bin/python scripts/process_data_resources.py
+venv/bin/python scripts/reindex_invoice_vectors.py
+```
+
+The importer collapses identical files by SHA-256, skips completed records with source OCR text, and retries failed or text-empty records in place. Encrypted copies and annotation/metadata files are excluded. The JSON report at `output/data_resource_import_report.json` records exclusions, duplicate paths, database/vector integrity, category totals, validation flags, and conservative review candidates. Category selection is a language heuristic only; it does not infer currency, jurisdiction, or tax treatment.
+
 ### Single file via API
 ```bash
 curl -X POST "http://localhost:8000/api/v1/invoices/process" \
@@ -128,7 +139,7 @@ graph TB
     subgraph "Ingestion Sources"
         A1[PDF Files]
         A2[Excel/CSV Files]
-        A3[Images: PNG/JPG/WEBP]
+        A3[Images: PNG/JPG/WEBP/AVIF]
     end
     
     subgraph "Universal Ingestion Funnel"
@@ -179,7 +190,7 @@ graph TB
     style H fill:#f3e5f5
 ```
 
-**Diagram notes:** Embeddings are produced during ingest for semantic search; the chatbot can fall back to SQL if vectors are missing. Invalid rows can go to a human review path before storage.
+**Diagram notes:** Source OCR embeddings are stored during ingest for semantic search; the chatbot can fall back to SQL if vectors are missing. Extracted records and validation flags remain stored for human review before downstream accounting action.
 
 ---
 
