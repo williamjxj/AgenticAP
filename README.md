@@ -67,6 +67,26 @@ Folders like **`.cursor/`** or **`.agent/`** (if present) are editor-only—not 
 
 ---
 
+## Screenshots
+
+| Overview | Invoice list & bulk actions |
+|----------|-----------------------------|
+| ![E-Invoice Review Dashboard – overview, filters, and status distribution](assets/1.png) | ![Invoice list table, export, and bulk reprocess](assets/2.png) |
+
+| Invoice detail & extracted data | Validation analysis |
+|---------------------------------|---------------------|
+| ![Single invoice view with file preview and extracted fields](assets/3.png) | ![Validation rules: passed, failed, and warnings](assets/4.png) |
+
+| Upload files | Chat with invoices |
+|--------------|--------------------|
+| ![Drag-and-drop upload for PDF, Excel, and images](assets/5.png) | ![Natural-language chatbot over invoice data](assets/6.png) |
+
+| Quality metrics | Financial summary |
+|-----------------|-------------------|
+| ![Extraction quality, confidence, and format distribution](assets/7.png) | ![Total amount, tax breakdown, and currency distribution](assets/8.png) |
+
+---
+
 ## Quick start
 
 ### Prerequisites
