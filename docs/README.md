@@ -6,7 +6,7 @@ Start with the [project README](../README.md) for setup, commands, architecture,
 
 | Document | Scope |
 | --- | --- |
-| [AgenticAP introduction video](./assets/agenticap-intro.mp4) | 67-second project overview; [English captions](./assets/agenticap-intro.en.srt) and [poster](./assets/agenticap-intro-poster.jpg) |
+| [AgenticAP introduction video](https://pub-8cdcaca0d65340d2a1b31590b3571f34.r2.dev/ai-invoices/agenticap-intro.mp4) | 67-second project overview; [English captions](https://pub-8cdcaca0d65340d2a1b31590b3571f34.r2.dev/ai-invoices/agenticap-intro.en.srt) and [poster](https://pub-8cdcaca0d65340d2a1b31590b3571f34.r2.dev/ai-invoices/agenticap-intro-poster.jpg) |
 | [Product and pilot plan](./AgenticAP-GTM-Market-Development-Plan.md) | Initial market assumptions and a customer-sample pilot |
 | [Duplicate processing](./duplicate-processing-logic.md) | Hashing, duplicate detection, and version handling |
 | [Full data import and vector indexing](../scripts/README.md#processing) | Idempotent `data/` import, audit report, OCR language profiles, and vector backfill commands |
