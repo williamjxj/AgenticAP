@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice ingestion architecture</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light; --paper:#fafafa; --ink:#242424; --muted:#626262; --soft:#737373; --rule:#dedede; --accent:#1447e6; --accent-tint:#f0f0ff; --link:#355db3; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 24px; background:var(--paper); color:var(--ink); font-family:Geist,system-ui,sans-serif; }
+    main { max-width:1280px; margin:0 auto; }
+    .eyebrow { margin:0 0 6px; color:var(--muted); font:500 11px/1.4 'Geist Mono',monospace; letter-spacing:.16em; text-transform:uppercase; }
+    h1 { margin:0 0 6px; font:400 32px/1.1 'Instrument Serif',Georgia,serif; }
+    .dek { margin:0 0 20px; color:var(--muted); font-size:14px; }
+    .diagram { width:100%; overflow-x:auto; }
+    svg { display:block; width:100%; min-width:1280px; height:auto; background:var(--paper); }
+    .connector { fill:none; stroke:var(--muted); stroke-width:1.6; marker-end:url(#ingest-arrow); }
+    .node { fill:#fff; stroke:var(--ink); stroke-width:1.2; }
+    .node.input { fill:#f1f1f1; stroke:#737373; }
+    .node.focal { fill:var(--accent-tint); stroke:var(--accent); stroke-width:1.8; }
+    .node.store { fill:#f5f5f5; stroke:#626262; }
+    .node.review { fill:#fff; stroke:#858585; stroke-dasharray:5 4; }
+    .zone { fill:none; stroke:#dedede; stroke-width:1; stroke-dasharray:3 5; }
+    .zone-label { fill:var(--muted); font:500 9px 'Geist Mono',monospace; letter-spacing:.14em; }
+    .name { fill:var(--ink); font:600 14px Geist,system-ui,sans-serif; }
+    .sub { fill:var(--muted); font:400 10px 'Geist Mono',monospace; }
+    .tag { fill:var(--muted); font:500 8px 'Geist Mono',monospace; letter-spacing:.12em; }
+    .accent-text { fill:var(--accent); }
+    .edge-label { fill:var(--paper); }
+    .edge-text { fill:var(--muted); font:500 9px 'Geist Mono',monospace; letter-spacing:.06em; }
+    .flow-token { fill:var(--accent); }
+    .legend { fill:var(--muted); font:400 10px 'Geist Mono',monospace; }
+    @media (prefers-reduced-motion:reduce) { .flow-token { display:none; } }
+    @media print { body { padding:0; } .diagram { overflow:visible; } svg { min-width:0; } .flow-token { display:none; } }
+    html[data-motion="static"] .flow-token { display:none; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AgenticAP · Document pipeline</p>
+  <h1>Invoice ingestion, validation &amp; storage</h1>
+  <p class="dek">One intake path turns mixed documents into validated records, searchable source text, and review work.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 1280 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="ingest-title ingest-desc">
+      <title id="ingest-title">Invoice ingestion architecture</title>
+      <desc id="ingest-desc">PDF, Excel, and image invoices pass through discovery, hashing, format routing, document processing, structured extraction, and Pydantic validation. Valid records are stored in PostgreSQL and MinIO and indexed in pgvector. Invalid records go to human review.</desc>
+      <defs>
+        <marker id="ingest-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6 Z" fill="#626262"/></marker>
+      </defs>
+      <rect width="1280" height="600" fill="#fafafa"/>
+      <text x="40" y="42" class="zone-label">INGEST · EXTRACT · VALIDATE</text>
+      <path class="zone" d="M28 72 H1252 V364 H28 Z"/>
+      <path class="zone" d="M28 390 H1252 V548 H28 Z"/>
+      <text x="44" y="92" class="zone-label">PRIMARY FLOW</text>
+      <text x="44" y="410" class="zone-label">OUTCOMES &amp; INDEXING</text>
+
+      <!-- Connectors first; every off-axis route uses right-angle turns. -->
+      <path class="connector" d="M184 286 H220"/>
+      <path class="connector" d="M364 286 H400"/>
+      <path class="connector" d="M544 286 H580"/>
+      <path class="connector" d="M724 286 H760"/>
+      <path class="connector" d="M904 286 H940"/>
+      <path class="connector" d="M1084 286 H1120"/>
+      <path class="connector" d="M1012 334 V448"/>
+      <path class="connector" d="M1192 334 V448"/>
+
+      <!-- The single moving token is decorative; all meaning is in the fixed paths. -->
+      <circle class="flow-token" r="6" aria-hidden="true" focusable="false">
+        <animateMotion dur="7s" repeatCount="indefinite" path="M112 286 H292 H472 H652 H832 H1012 H1192 V466"/>
+      </circle>
+
+      <rect class="node input" x="40" y="238" width="144" height="96" rx="7"/>
+      <text x="112" y="264" text-anchor="middle" class="tag">SOURCE FILES</text>
+      <text x="112" y="289" text-anchor="middle" class="name">PDF · Excel</text>
+      <text x="112" y="310" text-anchor="middle" class="sub">images · CSV</text>
+
+      <rect class="node" x="220" y="238" width="144" height="96" rx="7"/>
+      <text x="292" y="264" text-anchor="middle" class="tag">01 · INTAKE</text>
+      <text x="292" y="290" text-anchor="middle" class="name">Discover &amp; hash</text>
+      <text x="292" y="311" text-anchor="middle" class="sub">SHA-256 dedup</text>
+
+      <polygon class="node" points="472,232 544,286 472,340 400,286"/>
+      <text x="472" y="281" text-anchor="middle" class="tag">02 · ROUTE</text>
+      <text x="472" y="300" text-anchor="middle" class="name">File type</text>
+
+      <rect class="node" x="580" y="238" width="144" height="96" rx="7"/>
+      <text x="652" y="264" text-anchor="middle" class="tag">03 · PROCESS</text>
+      <text x="652" y="289" text-anchor="middle" class="name">Format readers</text>
+      <text x="652" y="311" text-anchor="middle" class="sub">Docling · Pandas</text>
+      <text x="652" y="325" text-anchor="middle" class="sub">PaddleOCR</text>
+
+      <rect class="node" x="760" y="238" width="144" height="96" rx="7"/>
+      <text x="832" y="264" text-anchor="middle" class="tag">04 · EXTRACT</text>
+      <text x="832" y="290" text-anchor="middle" class="name">LlamaIndex</text>
+      <text x="832" y="311" text-anchor="middle" class="sub">structured fields</text>
+
+      <rect class="node focal" x="940" y="238" width="144" height="96" rx="7"/>
+      <text x="1012" y="264" text-anchor="middle" class="tag accent-text">05 · VALIDATE</text>
+      <text x="1012" y="290" text-anchor="middle" class="name">Pydantic schema</text>
+      <text x="1012" y="311" text-anchor="middle" class="sub">field checks</text>
+
+      <rect class="node store" x="1120" y="238" width="144" height="96" rx="7"/>
+      <text x="1192" y="264" text-anchor="middle" class="tag">06 · PERSIST</text>
+      <text x="1192" y="290" text-anchor="middle" class="name">PostgreSQL</text>
+      <text x="1192" y="311" text-anchor="middle" class="sub">MinIO · source files</text>
+
+      <rect class="edge-label" x="1019" y="374" width="62" height="20" rx="3"/>
+      <text x="1050" y="388" text-anchor="middle" class="edge-text">INVALID</text>
+      <rect class="edge-label" x="1200" y="374" width="56" height="20" rx="3"/>
+      <text x="1228" y="388" text-anchor="middle" class="edge-text">OCR TEXT</text>
+
+      <rect class="node review" x="940" y="448" width="144" height="88" rx="7"/>
+      <text x="1012" y="480" text-anchor="middle" class="tag">HUMAN REVIEW</text>
+      <text x="1012" y="505" text-anchor="middle" class="name">Exception queue</text>
+
+      <rect class="node store" x="1120" y="448" width="144" height="88" rx="7"/>
+      <text x="1192" y="480" text-anchor="middle" class="tag">SEMANTIC INDEX</text>
+      <text x="1192" y="505" text-anchor="middle" class="name">pgvector</text>
+
+      <path d="M40 570 H76" stroke="#626262" stroke-width="1.6" marker-end="url(#ingest-arrow)"/>
+      <text x="88" y="574" class="legend">validated data flow</text>
+      <rect x="240" y="560" width="16" height="16" rx="3" fill="#f0f0ff" stroke="#1447e6"/>
+      <text x="266" y="574" class="legend">primary validation stage</text>
+      <path d="M460 568 H496" stroke="#858585" stroke-width="1.4" stroke-dasharray="5 4"/>
+      <text x="508" y="574" class="legend">human review handoff</text>
+    </svg>
+  </div>
+</main>
+</body>
+</html>

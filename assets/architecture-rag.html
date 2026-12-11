@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Read-only invoice chat retrieval</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root { color-scheme: light; --paper:#fafafa; --ink:#242424; --muted:#626262; --soft:#737373; --rule:#dedede; --accent:#1447e6; --accent-tint:#f0f0ff; --link:#355db3; }
+    * { box-sizing:border-box; }
+    body { margin:0; padding:32px 24px; background:var(--paper); color:var(--ink); font-family:Geist,system-ui,sans-serif; }
+    main { max-width:1280px; margin:0 auto; }
+    .eyebrow { margin:0 0 6px; color:var(--muted); font:500 11px/1.4 'Geist Mono',monospace; letter-spacing:.16em; text-transform:uppercase; }
+    h1 { margin:0 0 6px; font:400 32px/1.1 'Instrument Serif',Georgia,serif; }
+    .dek { margin:0 0 20px; color:var(--muted); font-size:14px; }
+    .diagram { width:100%; overflow-x:auto; }
+    svg { display:block; width:100%; min-width:1280px; height:auto; background:var(--paper); }
+    .connector { fill:none; stroke:var(--muted); stroke-width:1.6; marker-end:url(#rag-arrow); }
+    .return { fill:none; stroke:var(--link); stroke-width:1.6; marker-end:url(#rag-arrow-link); }
+    .node { fill:#fff; stroke:var(--ink); stroke-width:1.2; }
+    .node.input { fill:#f1f1f1; stroke:#737373; }
+    .node.focal { fill:var(--accent-tint); stroke:var(--accent); stroke-width:1.8; }
+    .node.store { fill:#f5f5f5; stroke:#626262; }
+    .zone { fill:none; stroke:#dedede; stroke-width:1; stroke-dasharray:3 5; }
+    .zone-label { fill:var(--muted); font:500 9px 'Geist Mono',monospace; letter-spacing:.14em; }
+    .name { fill:var(--ink); font:600 14px Geist,system-ui,sans-serif; }
+    .sub { fill:var(--muted); font:400 10px 'Geist Mono',monospace; }
+    .tag { fill:var(--muted); font:500 8px 'Geist Mono',monospace; letter-spacing:.12em; }
+    .accent-text { fill:var(--accent); }
+    .edge-label { fill:var(--paper); }
+    .edge-text { fill:var(--muted); font:500 9px 'Geist Mono',monospace; letter-spacing:.06em; }
+    .response-text { fill:var(--link); font:500 9px 'Geist Mono',monospace; letter-spacing:.06em; }
+    .flow-token { fill:var(--accent); }
+    .legend { fill:var(--muted); font:400 10px 'Geist Mono',monospace; }
+    @media (prefers-reduced-motion:reduce) { .flow-token { display:none; } }
+    @media print { body { padding:0; } .diagram { overflow:visible; } svg { min-width:0; } .flow-token { display:none; } }
+    html[data-motion="static"] .flow-token { display:none; }
+  </style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AgenticAP · Source-grounded chat</p>
+  <h1>Read-only retrieval over stored invoices</h1>
+  <p class="dek">Intent selects vector retrieval or SQL; a vector miss falls back to SQL text search before the answer is composed.</p>
+  <div class="diagram">
+    <svg viewBox="0 0 1280 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rag-title rag-desc">
+      <title id="rag-title">Read-only invoice chat retrieval</title>
+      <desc id="rag-desc">A user query passes through session context and rate limiting to intent routing. Semantic queries use vector search and fall back to SQL text search when no result is found. Aggregate queries use filtered SQL directly. PostgreSQL supplies stored data to the chat model, which returns a natural language answer. The workflow reads stored data and does not re-run extraction.</desc>
+      <defs>
+        <marker id="rag-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6 Z" fill="#626262"/></marker>
+        <marker id="rag-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><path d="M0 0 L8 3 L0 6 Z" fill="#355db3"/></marker>
+      </defs>
+      <rect width="1280" height="600" fill="#fafafa"/>
+      <text x="40" y="42" class="zone-label">QUESTION · ROUTE · RETRIEVE · RESPOND</text>
+      <path class="zone" d="M28 72 H1252 V350 H28 Z"/>
+      <path class="zone" d="M28 376 H1252 V536 H28 Z"/>
+      <text x="44" y="92" class="zone-label">QUERY &amp; SEMANTIC PATH</text>
+      <text x="44" y="396" class="zone-label">SQL FALLBACK &amp; AGGREGATION</text>
+
+      <!-- Persistent orthogonal connectors define the complete, static meaning. -->
+      <path class="connector" d="M184 286 H230"/>
+      <path class="connector" d="M380 286 H425"/>
+      <path class="connector" d="M581 286 H610 V178 H645"/>
+      <path class="connector" d="M581 286 H610 V428 H645"/>
+      <path class="connector" d="M815 178 H865"/>
+      <path class="connector" d="M730 226 V300 H840 V428 H865"/>
+      <path class="connector" d="M815 428 H840 V258 H865"/>
+      <path class="connector" d="M950 380 V306"/>
+      <path class="connector" d="M1035 178 H1055 V288 H1075"/>
+      <path class="return" d="M1155 338 V548 H112 V334"/>
+
+      <!-- One decorative token follows the semantic-query happy path. -->
+      <circle class="flow-token" r="6" aria-hidden="true" focusable="false">
+        <animateMotion dur="7s" repeatCount="indefinite" path="M112 286 H305 H503 H610 V178 H730 H950 H1055 V288 H1155"/>
+      </circle>
+
+      <rect class="node input" x="40" y="238" width="144" height="96" rx="7"/>
+      <text x="112" y="264" text-anchor="middle" class="tag">CHAT</text>
+      <text x="112" y="290" text-anchor="middle" class="name">Invoice question</text>
+      <text x="112" y="311" text-anchor="middle" class="sub">query ↔ answer</text>
+
+      <rect class="node" x="230" y="238" width="150" height="96" rx="7"/>
+      <text x="305" y="264" text-anchor="middle" class="tag">SESSION GUARD</text>
+      <text x="305" y="290" text-anchor="middle" class="name">Context + limits</text>
+      <text x="305" y="311" text-anchor="middle" class="sub">last 10 · 20/min</text>
+
+      <polygon class="node focal" points="503,226 581,286 503,346 425,286"/>
+      <text x="503" y="277" text-anchor="middle" class="tag accent-text">INTENT</text>
+      <text x="503" y="298" text-anchor="middle" class="name">Route query</text>
+      <text x="503" y="112" text-anchor="middle" class="legend">FIND_INVOICE · AGGREGATE · LIST</text>
+
+      <rect class="node" x="645" y="130" width="170" height="96" rx="7"/>
+      <text x="730" y="156" text-anchor="middle" class="tag">SEMANTIC</text>
+      <text x="730" y="182" text-anchor="middle" class="name">Vector search</text>
+      <text x="730" y="203" text-anchor="middle" class="sub">pgvector · embeddings</text>
+
+      <rect class="node store" x="865" y="130" width="170" height="96" rx="7"/>
+      <text x="950" y="156" text-anchor="middle" class="tag">PERSISTED DATA</text>
+      <text x="950" y="182" text-anchor="middle" class="name">PostgreSQL</text>
+      <text x="950" y="203" text-anchor="middle" class="sub">invoices + extracted data</text>
+
+      <rect class="node" x="645" y="380" width="170" height="96" rx="7"/>
+      <text x="730" y="406" text-anchor="middle" class="tag">AGGREGATE</text>
+      <text x="730" y="432" text-anchor="middle" class="name">SQL filters</text>
+      <text x="730" y="453" text-anchor="middle" class="sub">year · month · vendor</text>
+
+      <rect class="node" x="865" y="380" width="170" height="96" rx="7"/>
+      <text x="950" y="406" text-anchor="middle" class="tag">FALLBACK</text>
+      <text x="950" y="432" text-anchor="middle" class="name">SQL text search</text>
+      <text x="950" y="453" text-anchor="middle" class="sub">UUID · file · vendor</text>
+
+      <rect class="node" x="1075" y="238" width="160" height="100" rx="7"/>
+      <text x="1155" y="264" text-anchor="middle" class="tag">RESPONSE</text>
+      <text x="1155" y="290" text-anchor="middle" class="name">DeepSeek chat</text>
+      <text x="1155" y="312" text-anchor="middle" class="sub">natural language</text>
+
+      <rect class="edge-label" x="620" y="232" width="68" height="20" rx="3"/>
+      <text x="654" y="246" text-anchor="middle" class="edge-text">SEMANTIC</text>
+      <rect class="edge-label" x="620" y="346" width="82" height="20" rx="3"/>
+      <text x="661" y="360" text-anchor="middle" class="edge-text">AGGREGATE</text>
+      <rect class="edge-label" x="816" y="151" width="48" height="18" rx="3"/>
+      <text x="840" y="164" text-anchor="middle" class="edge-text">HIT</text>
+      <rect class="edge-label" x="850" y="304" width="86" height="20" rx="3"/>
+      <text x="893" y="318" text-anchor="middle" class="edge-text">NO RESULTS</text>
+      <rect class="edge-label" x="126" y="520" width="84" height="20" rx="3"/>
+      <text x="168" y="534" text-anchor="middle" class="response-text">ANSWER</text>
+
+      <path d="M40 580 H76" stroke="#626262" stroke-width="1.6" marker-end="url(#rag-arrow)"/>
+      <text x="88" y="584" class="legend">stored-data retrieval</text>
+      <path d="M258 580 H294" stroke="#355db3" stroke-width="1.6" marker-end="url(#rag-arrow-link)"/>
+      <text x="306" y="584" class="legend">response to user</text>
+      <text x="485" y="584" class="legend">Extraction is not re-run during chat.</text>
+    </svg>
+  </div>
+</main>
+</body>
+</html>

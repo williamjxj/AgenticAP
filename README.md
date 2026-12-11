@@ -162,61 +162,9 @@ These complement [Tech stack](#tech-stack) and [What this platform does](#what-t
 
 Documents are processed **once** at ingest; extracted data is stored for dashboards, API, and chat.
 
-```mermaid
-graph TB
-    subgraph "Ingestion Sources"
-        A1[PDF Files]
-        A2[Excel/CSV Files]
-        A3[Images: PNG/JPG/WEBP/AVIF]
-    end
-    
-    subgraph "Universal Ingestion Funnel"
-        B[File Discovery & Hashing]
-        C{File Type Router}
-    end
-    
-    subgraph "Format-Specific Processing"
-        D1[PDF Processor<br/>Docling/PyPDF]
-        D2[Excel Processor<br/>Pandas Agent]
-        D3[Image Processor<br/>PaddleOCR/Docling]
-    end
-    
-    subgraph "AI Extraction Layer"
-        E[LlamaIndex Agentic AI<br/>Structured Extraction]
-        F[Pydantic Schema<br/>Validation Agent]
-    end
-    
-    subgraph "Storage & Indexing"
-        G[(PostgreSQL<br/>Invoices + ExtractedData)]
-        H[(pgvector<br/>Embeddings)]
-        I[(MinIO<br/>File Storage)]
-    end
-    
-    A1 --> B
-    A2 --> B
-    A3 --> B
-    B --> C
-    
-    C -->|PDF| D1
-    C -->|Excel/CSV| D2
-    C -->|Image| D3
-    
-    D1 --> E
-    D2 --> E
-    D3 --> E
-    
-    E --> F
-    F -->|Valid| G
-    F -->|Invalid| J[Human Review Queue]
-    
-    G --> H
-    G --> I
-    
-    style E fill:#e1f5ff
-    style F fill:#fff4e1
-    style G fill:#e8f5e9
-    style H fill:#f3e5f5
-```
+<a href="assets/architecture-ingestion.html"><img src="assets/architecture-ingestion.svg" alt="Invoice ingestion architecture: PDF, Excel, and image invoices move through deduplication, format processing, extraction, and validation. Valid records are stored and indexed; invalid records go to human review." width="100%"></a>
+
+<p><a href="assets/architecture-ingestion.html">Open the animated ingestion diagram</a></p>
 
 **Diagram notes:** Source OCR embeddings are stored during ingest for semantic search; the chatbot can fall back to SQL if vectors are missing. Extracted records and validation flags remain stored for human review before downstream accounting action.
 
@@ -226,60 +174,11 @@ graph TB
 
 The chatbot does **not** re-run extraction; it retrieves from what is already stored.
 
-```mermaid
-graph TB
-    subgraph "User Interface"
-        U[User Natural Language Query]
-    end
-    
-    subgraph "Session & Rate Limiting"
-        S1[Session Manager<br/>Context: Last 10 Messages]
-        S2[Rate Limiter<br/>20 queries/min]
-    end
-    
-    subgraph "Query Processing"
-        Q1[Intent Classification<br/>FIND_INVOICE / AGGREGATE / LIST]
-        Q2{Query Type?}
-    end
-    
-    subgraph "Hybrid Retrieval Strategy"
-        R1[Vector Search RAG<br/>pgvector + sentence-transformers]
-        R2[SQL Text Search FALLBACK<br/>UUID / Filename / Vendor]
-        R3[SQL Aggregate DIRECT<br/>Year/Month/Vendor Filters]
-    end
-    
-    subgraph "Data Retrieval"
-        D[(PostgreSQL<br/>Invoices + ExtractedData)]
-    end
-    
-    subgraph "Response Generation"
-        L[DeepSeek Chat LLM<br/>Natural Language Response]
-    end
-    
-    U --> S1
-    S1 --> S2
-    S2 --> Q1
-    Q1 --> Q2
-    
-    Q2 -->|Semantic Query| R1
-    Q2 -->|Aggregate Query| R3
-    
-    R1 -->|No Results| R2
-    R1 -->|Found| D
-    R2 --> D
-    R3 --> D
-    
-    D --> L
-    L --> U
-    
-    style Q1 fill:#fff4e1
-    style R1 fill:#f3e5f5
-    style R2 fill:#e8f5e9
-    style R3 fill:#e8f5e9
-    style L fill:#e1f5ff
-```
+<a href="assets/architecture-rag.html"><img src="assets/architecture-rag.svg" alt="Read-only invoice chat retrieval: intent routing selects semantic vector search or SQL aggregation. A vector miss falls back to SQL text search, and stored data is passed to the chat model for a natural-language answer." width="100%"></a>
 
-**Diagram notes:** Order of use is typically vector search → SQL text search → SQL aggregates. True parallel hybrid search (e.g. RRF across vector + SQL) is a future enhancement.
+<p><a href="assets/architecture-rag.html">Open the animated retrieval diagram</a></p>
+
+**Diagram notes:** Semantic questions use pgvector and sentence-transformers first, then SQL text fallback when no result is found; aggregate questions go directly to filtered SQL. True parallel hybrid search (e.g. RRF across vector + SQL) is a future enhancement.
 
 ---
 
